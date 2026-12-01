@@ -265,6 +265,7 @@
   .elCip.kaynak { background: #1f55d6; color: #fff; }
   .elCip.bilgi { background: #fff1c7; color: #7a5200; cursor: default; }
   .elCip.bilgi:hover { border-color: transparent; }
+  .elCip.bilgi.gri { background: #eceff3; color: #5b6475; }
   .elCip.yok { background: #fde0de; color: #a8221a; cursor: default; }
   .plListe { margin-top: 10px; border: 1px solid #e3e8f0; border-radius: 10px; padding: 0 10px; }
   .plListe summary { padding: 10px 0; font-weight: 600; cursor: pointer; color: #00796b; }
@@ -881,7 +882,7 @@
       if (durum.kaynak && yerler.indexOf(durum.kaynak) < 0) durum.kaynak = yerler[0];
       if (durum.hedef && yerler.indexOf(durum.hedef) < 0) durum.hedef = yerler[0];
       if (durum.mod === 'GİRİŞ' && !durum.hedef) durum.hedef = yerler[0];
-      spUrunler = v.urunler; siparisAcik = v.siparisAcik || {};
+      spUrunler = v.urunler; siparisAcik = v.siparisAcik || {}; sonSayimVeri = v.sonSayim || {};
       v.urunler.forEach(function (u) { anahtarEkle(u.kod, u); u.barkodlar.forEach(function (b) { anahtarEkle(b, u); }); });
       el('durum').textContent = v.urunler.length + ' ürün';
       durum.ben = v.ben || durum.ben; durum.okutan = (durum.ben && durum.ben.ad) || ''; taslakYaz();
@@ -3245,7 +3246,7 @@
 
 <script>
   /* ===== Barkod kutusu: yazdıkça ürün + depo stokları (Transfer / Çıkış için depo seçimi) ===== */
-  var elleListe = [], elleAktif = -1;
+  var elleListe = [], elleAktif = -1, sonSayimVeri;
   function elleDepolar(kod) {
     var y = (stok || {})[kod] || {}, l = [];
     (yerler || []).forEach(function (d) { if (d === sayimYer) return; var a = y[d] || 0; if (a) l.push([d, a]); });
@@ -3275,6 +3276,7 @@
         return '<span class="elCip' + c + '" data-depo="' + esc(x[0]) + '" title="' + esc(x[0]) + ' deposundan ekle">' + esc(x[0]) + ' ' + x[1] + '</span>';
       }).join('');
       if (!d.l.length) cip = '<span class="elCip yok">Stok Yok</span>';
+      var sy = (sonSayimVeri || {})[u.kod]; if (sy) cip += '<span class="elCip bilgi gri" title="SAYIM DEPO son sayım (stok değil)">Sayım ' + sy + '</span>';
       if (d.yolda) cip += '<span class="elCip bilgi">Teslim Bekliyor ' + d.yolda + '</span>';
       if (d.palet) cip += '<span class="elCip bilgi">Palette ' + d.palet + '</span>';
       return '<div class="elSat" data-i="' + i + '"><b>' + esc(u.kod) + '</b><small>' + esc(u.ad) + '</small><div class="elCipler">' + cip + '</div></div>';
@@ -3366,7 +3368,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261201102445';
+  var UYG_SURUM = '20261201110837';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
