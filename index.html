@@ -256,6 +256,16 @@
   body.girisModu #girisEkrani strong { display: block; text-align: center; font-size: 17px; margin-bottom: 6px; }
   body.okutmaYok #altMenu [data-n="okutma"], body.okutmaYok #altMenu .okutBuyuk, body.okutmaYok #yanMenu [data-n="okutma"] { display: none; }
   .navGizli { display: none !important; }
+  .elleOneri { max-height: 380px; }
+  .elleOneri .elSat { padding: 9px 12px; }
+  .elleOneri .elSat small { display: block; color: #6b7488; font-size: 12px; }
+  .elleOneri .elCipler { margin-top: 4px; padding: 0; border: 0; background: none; }
+  .elCip { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #eef2f8; color: #33415c; font-weight: 600; margin: 3px 4px 0 0; cursor: pointer; border: 1px solid transparent; }
+  .elCip:hover { border-color: #1f55d6; }
+  .elCip.kaynak { background: #1f55d6; color: #fff; }
+  .elCip.bilgi { background: #fff1c7; color: #7a5200; cursor: default; }
+  .elCip.bilgi:hover { border-color: transparent; }
+  .elCip.yok { background: #fde0de; color: #a8221a; cursor: default; }
   .plListe { margin-top: 10px; border: 1px solid #e3e8f0; border-radius: 10px; padding: 0 10px; }
   .plListe summary { padding: 10px 0; font-weight: 600; cursor: pointer; color: #00796b; }
   .plSatir { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid #eef1f6; cursor: pointer; }
@@ -785,7 +795,7 @@
 
       <label>Barkod veya stok kodu (el okuyucu da buraya yazar)</label>
       <div class="satir">
-        <div><input type="text" id="elle" placeholder="Barkod / stok kodu" autocomplete="off" onkeydown="if(event.key==='Enter'){elleEkle();}"></div>
+        <div class="spAc"><input type="text" id="elle" placeholder="Barkod / stok kodu ya da ürün adı" autocomplete="off" onkeydown="elleTus(event)"><div id="elleOneri" class="spOneri elleOneri gizli"></div></div>
         <button class="btn dar" onclick="elleEkle()">Ekle</button>
       </div>
       <div id="mesaj" class="mesaj"></div>
@@ -3234,6 +3244,84 @@
 </script>
 
 <script>
+  /* ===== Barkod kutusu: yazdıkça ürün + depo stokları (Transfer / Çıkış için depo seçimi) ===== */
+  var elleListe = [], elleAktif = -1;
+  function elleDepolar(kod) {
+    var y = (stok || {})[kod] || {}, l = [];
+    (yerler || []).forEach(function (d) { if (d === sayimYer) return; var a = y[d] || 0; if (a) l.push([d, a]); });
+    if (y._CANLI) l.unshift(['DAĞITILMAMIŞ', y._CANLI]);
+    return { l: l, yolda: y._YOLDA || 0, palet: y._PALET || 0 };
+  }
+  function elleCiz() {
+    var k = el('elleOneri'), t = el('elle').value.trim().toLocaleUpperCase('tr').split(/\s+/).filter(Boolean);
+    if (!t.length || !(spUrunler || []).length) { k.classList.add('gizli'); elleListe = []; return; }
+    var kaynakli = durum.mod === 'TRANSFER' || durum.mod === 'ÇIKIŞ' || durum.mod === 'PALET';
+    elleListe = spUrunler.filter(function (u) {
+      var h = (u.kod + ' ' + u.ad + ' ' + (u.barkodlar || []).join(' ')).toLocaleUpperCase('tr');
+      return t.every(function (p) { return h.indexOf(p) >= 0; });
+    });
+    var puan = function (u) {
+      var p = 0, K = u.kod.toLocaleUpperCase('tr');
+      if (K.indexOf(t[0]) === 0 || K.indexOf('M-' + t[0]) === 0) p -= 2;
+      if (kaynakli && ((stok[u.kod] || {})[durum.kaynak] || 0) > 0) p -= 4;   // Nereden deposunda olanlar üstte
+      return p;
+    };
+    elleListe.sort(function (a, b) { return puan(a) - puan(b); });
+    elleListe = elleListe.slice(0, 40); elleAktif = -1;
+    if (!elleListe.length) { k.innerHTML = '<div class="yok">Eşleşen ürün yok.</div>'; k.classList.remove('gizli'); return; }
+    k.innerHTML = elleListe.map(function (u, i) {
+      var d = elleDepolar(u.kod), cip = d.l.map(function (x) {
+        var c = kaynakli && x[0] === durum.kaynak ? ' kaynak' : '';
+        return '<span class="elCip' + c + '" data-depo="' + esc(x[0]) + '" title="' + esc(x[0]) + ' deposundan ekle">' + esc(x[0]) + ' ' + x[1] + '</span>';
+      }).join('');
+      if (!d.l.length) cip = '<span class="elCip yok">Stok Yok</span>';
+      if (d.yolda) cip += '<span class="elCip bilgi">Teslim Bekliyor ' + d.yolda + '</span>';
+      if (d.palet) cip += '<span class="elCip bilgi">Palette ' + d.palet + '</span>';
+      return '<div class="elSat" data-i="' + i + '"><b>' + esc(u.kod) + '</b><small>' + esc(u.ad) + '</small><div class="elCipler">' + cip + '</div></div>';
+    }).join('');
+    k.classList.remove('gizli');
+  }
+  function elleIsaretle() { el('elleOneri').querySelectorAll('[data-i]').forEach(function (d, i) { d.classList.toggle('aktif', i === elleAktif); if (i === elleAktif) d.scrollIntoView({ block: 'nearest' }); }); }
+  function elleKapat() { el('elleOneri').classList.add('gizli'); elleAktif = -1; }
+  function elleSec(i, depo) {
+    var u = elleListe[i]; if (!u) return;
+    if (depo && depo !== 'DAĞITILMAMIŞ' && (durum.mod === 'TRANSFER' || durum.mod === 'ÇIKIŞ' || durum.mod === 'PALET') && depo !== durum.kaynak) {
+      if (durum.liste.length) { mesaj('Listede ' + durum.kaynak + ' deposundan ürün var. Başka depodan almak için önce fişi kaydedin ya da listeyi temizleyin.', 'hata'); return; }
+      if (yerListesi('kaynak').indexOf(depo) < 0) { mesaj(depo + ' bu işlemde kaynak depo olarak seçilemez.', 'hata'); return; }
+      durum.kaynak = depo; ekraniKur();
+    }
+    if (depo === 'DAĞITILMAMIŞ' && durum.mod === 'TRANSFER' && depo !== durum.kaynak && !durum.liste.length) { durum.kaynak = sayimYer; ekraniKur(); }
+    elleKapat(); el('elle').value = '';
+    okundu(u.kod); el('elle').focus();
+  }
+  function elleTus(e) {
+    var k = el('elleOneri'), acik = !k.classList.contains('gizli') && elleListe.length;
+    if (e.key === 'ArrowDown' && acik) { elleAktif = Math.min(elleAktif + 1, elleListe.length - 1); elleIsaretle(); e.preventDefault(); return; }
+    if (e.key === 'ArrowUp' && acik) { elleAktif = Math.max(elleAktif - 1, 0); elleIsaretle(); e.preventDefault(); return; }
+    if (e.key === 'Escape') { elleKapat(); return; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (acik && elleAktif >= 0) { elleSec(elleAktif, durum.kaynak); return; }
+      elleKapat(); elleEkle();   // el okuyucu / tam kod: eskisi gibi
+    }
+  }
+  (function () {
+    var g = el('elle'), k = el('elleOneri'), z = 0;
+    g.addEventListener('input', function () { clearTimeout(z); z = setTimeout(elleCiz, 120); });   // okuyucu hızlı yazar: kısa bekleme
+    g.addEventListener('focus', function () { if (g.value.trim()) elleCiz(); });
+    g.addEventListener('blur', function () { setTimeout(elleKapat, 180); });
+    k.addEventListener('mousedown', function (e) {
+      var sat = e.target.closest('[data-i]'); if (!sat) return;
+      e.preventDefault();
+      var c = e.target.closest('.elCip');
+      if (c && c.classList.contains('bilgi')) return;
+      if (c && c.classList.contains('yok')) return;
+      elleSec(Number(sat.dataset.i), c ? c.dataset.depo : durum.kaynak);
+    });
+  })();
+</script>
+
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -3278,7 +3366,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261127170937';
+  var UYG_SURUM = '20261201102445';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
