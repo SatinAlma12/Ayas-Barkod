@@ -534,6 +534,7 @@
   .stAlt .btn { margin: 0; }
   @media (max-width: 600px) { .stTablo th:nth-child(2), .stTablo tr:not(.uyar) td:nth-child(2) { display: none; } .stTablo input { width: 54px; padding: 6px; } .stTablo td:first-child b { word-break: break-all; } .stSil { padding: 4px; } }
   .stTablo input.stNotG { width: 100%; min-width: 110px; text-align: left; font-size: 14px; }
+  .spHizali { table-layout: fixed; min-width: 720px; } .spHizali td { overflow-wrap: anywhere; } .spHizali td.spNot { white-space: normal; }
 </style>
 </head>
 <body>
@@ -2867,7 +2868,7 @@
       html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
         cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '')) + '</div></div>' +
-        '<div class="spSarma"><table class="spTablo"><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
+        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
         satirlar.map(function (x) {
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
           var btn = !duz ? '' : (acik ? '<button class="spDuz" onclick="spFormAc(\'' + esc(x.no) + '\')">Düzenle</button>' : '<button class="spDuz" onclick="spDurumDegis(\'' + esc(x.no) + '\',\'ac\')">Aç</button>');
@@ -3751,7 +3752,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202180156';
+  var UYG_SURUM = '20261202180756';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
