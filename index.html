@@ -1320,6 +1320,7 @@
     var toplam = 0, uyariVar = false;
     var sayim = durum.mod === 'SAYIM';
     var kaynakYer = (durum.mod === 'GİRİŞ' || sayim) ? null : durum.kaynak;
+    durum.liste.sort(function (a, b) { return String(a.ad || '').localeCompare(String(b.ad || ''), 'tr') || String(a.kod).localeCompare(String(b.kod), 'tr'); });
     durum.liste.forEach(function (s, i) {
       toplam += s.adet;
       var yerStok = stok[s.kod] || {};
@@ -3687,7 +3688,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202171055';
+  var UYG_SURUM = '20261202171927';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
