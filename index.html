@@ -256,6 +256,23 @@
   body.girisModu #girisEkrani strong { display: block; text-align: center; font-size: 17px; margin-bottom: 6px; }
   body.okutmaYok #altMenu [data-n="okutma"], body.okutmaYok #altMenu .okutBuyuk, body.okutmaYok #yanMenu [data-n="okutma"] { display: none; }
   .navGizli { display: none !important; }
+  .rgKutu { border: 1px solid #e3e8f0; border-radius: 12px; padding: 10px 12px; margin: 10px 0 8px; background: #fff; }
+  .rgBas { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .rgBas span { font-size: 12px; font-weight: 700; color: #5b6475; }
+  .rgBas a { font-size: 12px; font-weight: 600; color: #1f55d6; text-decoration: none; }
+  .rgCipler { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rgCip { border: 1px solid #d5dbe6; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: #33415c; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .rgCip i { font-style: normal; font-weight: 500; color: #8a93a6; font-size: 12px; }
+  .rgCip:hover { border-color: #1f55d6; }
+  .rgCip.secili { background: #e8efff; border-color: #1f55d6; color: #1f55d6; }
+  .rgCip.secili i { color: #1f55d6; }
+  .rgCip.secili::before { content: '✓'; font-weight: 700; }
+  .rgOzet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+  .rgOzet div { background: #f2f5fa; border-radius: 10px; padding: 8px 10px; }
+  .rgOzet small { display: block; color: #6b7488; font-size: 11px; font-weight: 600; }
+  .rgOzet b { font-size: 18px; color: #1d2433; word-break: break-word; }
+  .rgAra { background: #eef2f8; color: #5b6475; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; margin: 10px 0 2px; }
+  @media (max-width: 700px) { .rgOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rgCip { padding: 5px 10px; font-size: 12px; } }
   .elleOneri { max-height: 380px; }
   .elleOneri .elSat { padding: 9px 12px; }
   .elleOneri .elSat small { display: block; color: #6b7488; font-size: 12px; }
@@ -689,6 +706,11 @@
         <input type="date" id="tarihBit" onchange="tarihDegisti()">
       </div>
     </div>
+    <div class="rgKutu" id="raporGrupKutu">
+      <div class="rgBas"><span>Ürün Grubu</span><a href="#" id="rgTemizle" class="gizli" onclick="grupTemizle();return false">Seçimi Temizle</a></div>
+      <div class="rgCipler" id="raporGrupCipler"></div>
+    </div>
+    <div class="rgOzet gizli" id="raporGrupOzet"></div>
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
@@ -3340,6 +3362,74 @@
 </script>
 
 <script>
+  /* ===== Raporlar: ürün grubu filtresi (gruplar stok kodundan: M-AGF-120E… → AGF) ===== */
+  var raporGrup = {};
+  function urunGrubu(kod) {
+    var k = String(kod || '').trim().toLocaleUpperCase('tr').replace(/^M-/, '');
+    return k.split('-')[0] || 'DİĞER';
+  }
+  function grupSecili() { return Object.keys(raporGrup).length > 0; }
+  function grupTemizle() { raporGrup = {}; raporCiz(); }
+  function grupSec(g) {
+    if (g === '') raporGrup = {}; else if (raporGrup[g]) delete raporGrup[g]; else raporGrup[g] = 1;
+    raporCiz();
+  }
+  var filtreliSatirlarGr = filtreliSatirlar;
+  filtreliSatirlar = function () {
+    var l = filtreliSatirlarGr.apply(this, arguments);
+    if (!grupSecili()) return l;
+    l = l.filter(function (s) { return raporGrup[urunGrubu(s.kod)]; });
+    if (raporTuru === 'stok') l.sort(function (a, b) { var x = urunGrubu(a.kod), y = urunGrubu(b.kod); return x < y ? -1 : x > y ? 1 : 0; });   // grup başlıkları için (sıra korunur)
+    return l;
+  };
+  function grupCiplerCiz() {
+    var r = raporVeri[raporTuru], k = el('raporGrupKutu');
+    if (!r || !r.satirlar) { k.classList.add('gizli'); return; }
+    var say = {}, tum = {};
+    r.satirlar.forEach(function (s) { if (!s.kod) return; var g = urunGrubu(s.kod); (say[g] = say[g] || {})[s.kod] = 1; tum[s.kod] = 1; });
+    var gl = Object.keys(say).sort(function (a, b) { return a.localeCompare(b, 'tr'); });
+    Object.keys(raporGrup).forEach(function (g) { if (!say[g]) gl.push(g); });   // seçili ama bu sekmede kaydı olmayan grup da görünsün
+    k.classList.toggle('gizli', !gl.length);
+    var n = function (o) { return o ? Object.keys(o).length : 0; };
+    el('raporGrupCipler').innerHTML = '<button class="rgCip' + (grupSecili() ? '' : ' secili') + '" onclick="grupSec(\'\')">Tümü <i>' + n(tum) + '</i></button>' +
+      gl.map(function (g) { return '<button class="rgCip' + (raporGrup[g] ? ' secili' : '') + '" onclick="grupSec(\'' + esc(g) + '\')">' + esc(g) + ' <i>' + n(say[g]) + '</i></button>'; }).join('');
+    el('rgTemizle').classList.toggle('gizli', !grupSecili());
+  }
+  function grupOzetCiz() {
+    var o = el('raporGrupOzet');
+    if (!grupSecili() || !raporVeri[raporTuru]) { o.classList.add('gizli'); return; }
+    var l = filtreliSatirlar(), urun = {}, top = function (f) { return l.reduce(function (a, s) { return a + (Number(f(s)) || 0); }, 0); };
+    l.forEach(function (s) { urun[s.kod] = 1; });
+    var ad = Object.keys(raporGrup).sort().join(' + '), k = [['Seçili Grup', ad], ['Ürün Çeşidi', Object.keys(urun).length]];
+    if (raporTuru === 'stok') k.push(['KALAN', top(function (s) { return s.toplam; })], ['Kullanılabilir', top(function (s) { return s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam; })]);
+    else if (raporTuru === 'hareket') k.push(['Giriş', top(function (s) { return s.tur === 'GİRİŞ' ? s.adet : 0; }) + ' ADET'], ['Çıkış', top(function (s) { return s.tur === 'ÇIKIŞ' ? s.adet : 0; }) + ' ADET']);
+    else if (raporTuru === 'sayim') k.push(['Sayılan', top(function (s) { return s.sayilan; })], ['Fark', top(function (s) { return s.fark; })]);
+    else k.push(['Kayıt', l.length], ['Toplam', top(function (s) { return s.adet; }) + ' ADET']);
+    o.innerHTML = k.map(function (x) { return '<div><small>' + esc(x[0]) + '</small><b>' + esc(typeof x[1] === 'number' ? x[1].toLocaleString('tr-TR') : x[1]) + '</b></div>'; }).join('');
+    o.classList.remove('gizli');
+  }
+  function grupAraBasliklar() {
+    if (raporTuru !== 'stok' || !grupSecili()) return;
+    var l = filtreliSatirlar().slice(0, 300), satir = el('raporListe').querySelectorAll(':scope > .rsatir');
+    if (satir.length !== l.length) return;
+    var top = {};
+    filtreliSatirlar().forEach(function (s) { var g = urunGrubu(s.kod); top[g] = top[g] || { n: 0, k: 0 }; top[g].n++; top[g].k += Number(s.toplam) || 0; });
+    var onceki = null;
+    l.forEach(function (s, i) {
+      var g = urunGrubu(s.kod); if (g === onceki) return; onceki = g;
+      var b = document.createElement('div'); b.className = 'rgAra';
+      b.textContent = g + ' · ' + top[g].n + ' Ürün · KALAN ' + top[g].k.toLocaleString('tr-TR');
+      satir[i].parentNode.insertBefore(b, satir[i]);
+    });
+  }
+  var raporCizGr = raporCiz;
+  raporCiz = function () {
+    raporCizGr.apply(this, arguments);
+    try { grupCiplerCiz(); grupOzetCiz(); grupAraBasliklar(); } catch (e) { console.log(e); }
+  };
+</script>
+
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -3384,7 +3474,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202122227';
+  var UYG_SURUM = '20261202142908';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
