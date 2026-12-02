@@ -2469,7 +2469,7 @@
     var t = { 'GİRİŞ': 0, 'ÇIKIŞ': 0, 'SAYIM': 0 };
     hs.forEach(function (x) { if (x.gun === bugun && t.hasOwnProperty(x.tur) && x.not !== 'AÇILIŞ SAYIMI') t[x.tur] += Number(x.adet) || 0; });
     el('oStok').textContent = sayiYaz(top); el('oGiris').textContent = sayiYaz(t['GİRİŞ']);
-    var sy = 0; ((panelVeri.sayim || {}).satirlar || []).forEach(function (x) { sy += Number(x.sayilan) || 0; });
+    var sy = 0; ((panelVeri.sayim || {}).satirlar || []).forEach(function (x) { if (String(x.not || '').indexOf('AÇILIŞ SAYIMI') !== 0) sy += Number(x.sayilan) || 0; });
     el('oCikis').textContent = sayiYaz(t['ÇIKIŞ']); el('oSayim').textContent = sayiYaz(sy);
     var son = hs.slice(0, 6);
     el('pSonListe').innerHTML = son.length ? son.map(function (x) {
@@ -3405,7 +3405,7 @@
     var ad = Object.keys(raporGrup).sort().join(' + '), k = [['Seçili Grup', ad], ['Ürün Çeşidi', Object.keys(urun).length]];
     if (raporTuru === 'stok') k.push(['KALAN', top(function (s) { return s.toplam; })], ['Kullanılabilir', top(function (s) { return s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam; })]);
     else if (raporTuru === 'hareket') k.push(['Giriş', top(function (s) { return s.tur === 'GİRİŞ' ? s.adet : 0; }) + ' ADET'], ['Çıkış', top(function (s) { return s.tur === 'ÇIKIŞ' ? s.adet : 0; }) + ' ADET']);
-    else if (raporTuru === 'sayim') k.push(['Sayılan', top(function (s) { return s.sayilan; })], ['Fark', top(function (s) { return s.fark; })]);
+    else if (raporTuru === 'sayim') k.push(['Sayılan', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.sayilan; })], ['Fark', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.fark; })]);
     else k.push(['Kayıt', l.length], ['Toplam', top(function (s) { return s.adet; }) + ' ADET']);
     o.innerHTML = k.map(function (x) { return '<div><small>' + esc(x[0]) + '</small><b>' + esc(typeof x[1] === 'number' ? x[1].toLocaleString('tr-TR') : x[1]) + '</b></div>'; }).join('');
     o.classList.remove('gizli');
@@ -3448,7 +3448,7 @@
     });
     return gruplar.reverse().map(function (x) {
       x.fark = x.sayilan - x.sistem; x.fis = x.fisler.join(', '); x.okutan = x.okutanlar.join(', ');
-      x.not = x.parca.length > 1 ? 'Birleşik: ' + x.parca.join(' + ') + ' = ' + x.sayilan : ''; return x;
+      x.not = x.kapali ? 'AÇILIŞ SAYIMI — stoğa işlendi (toplama katılmaz)' : x.parca.length > 1 ? 'Birleşik: ' + x.parca.join(' + ') + ' = ' + x.sayilan : ''; return x;
     });
   }
   var filtreliSatirlarSb = filtreliSatirlar;
@@ -3505,7 +3505,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202143957';
+  var UYG_SURUM = '20261202161710';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
