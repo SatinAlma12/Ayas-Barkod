@@ -521,6 +521,18 @@
   .ihMSatir { display: grid; grid-template-columns: 1fr 190px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0f2f7; font-size: 13px; }
   .ihMSatir select { margin: 0; padding: 7px 8px; min-height: 0; font-size: 13px; }
   @media (max-width: 560px) { .ihMSatir { grid-template-columns: 1fr 150px; } }
+
+  .stUst { display: grid; grid-template-columns: 2fr 1fr 1fr 1.4fr; gap: 10px; margin-bottom: 6px; }
+  .stUst.yurtici { grid-template-columns: 2fr 1fr 1.4fr; }
+  @media (max-width: 700px) { .stUst, .stUst.yurtici { grid-template-columns: 1fr 1fr; } .stUst .stMus { grid-column: 1 / -1; } }
+  .stUst input[type=date] { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #d5dbe6; border-radius: 10px; background: #fff; box-sizing: border-box; font-family: inherit; min-height: 50px; }
+  .stTablo { margin-top: 8px; }
+  .stTablo input { width: 76px; margin: 0; padding: 7px 8px; min-height: 0; font-size: 15px; text-align: right; }
+  .stTablo .uyar td { font-size: 12px; color: #7a5200; padding-top: 0; border-top: 0; }
+  .stSil { border: 0; background: none; color: #a8221a; font: inherit; font-weight: 600; cursor: pointer; padding: 6px; }
+  .stAlt { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: #4a5568; }
+  .stAlt .btn { margin: 0; }
+  @media (max-width: 600px) { .stTablo th:nth-child(2), .stTablo tr:not(.uyar) td:nth-child(2) { display: none; } .stTablo input { width: 54px; padding: 6px; } .stTablo td:first-child b { word-break: break-all; } .stSil { padding: 4px; } }
 </style>
 </head>
 <body>
@@ -682,6 +694,20 @@
       <div id="spFormStok" class="mesaj bilgi gizli"></div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" style="width:auto" onclick="spKaydet()">Kaydet</button><button class="btn ikincil" style="width:auto" onclick="spFormKapat()">Vazgeç</button><span id="spFormIslem" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
       <div id="spFormMesaj" class="mesaj"></div>
+    </div>
+
+    <div id="stForm" class="spForm gizli">
+      <div class="stUst">
+        <div class="stMus"><label>Müşteri</label><div class="spAc"><input type="text" id="stMusteri" autocomplete="off" placeholder="Firma adı"><div id="stMusteriOneri" class="spOneri gizli"></div></div></div>
+        <div id="stUlkeK" class="gizli"><label>Ülke</label><select id="stUlke" onchange="stUlkeDegisti()"></select></div>
+        <div><label>Sipariş tarihi</label><input type="date" id="stTarih"></div>
+        <div><label>Not (tüm satırlar)</label><input type="text" id="stNot" autocomplete="off" placeholder="Stand, iskonto…"></div>
+      </div>
+      <label>Ürün ekle (kod, ad veya barkod — Enter ile satıra eklenir)</label>
+      <div class="spAc"><input type="text" id="stUrun" autocomplete="off" placeholder="Örn. AGF 140 — el okuyucuyla da okutabilirsiniz"><div id="stUrunOneri" class="spOneri gizli"></div></div>
+      <div class="spSarma"><table class="spTablo stTablo"><thead><tr><th>Ürün</th><th class="s" id="stStokB">Bayi Stoğu</th><th class="s">Serbest</th><th class="s">Sipariş</th><th class="s">Ayrılan</th><th></th></tr></thead><tbody id="stSatirlar"></tbody></table></div>
+      <div class="stAlt"><span id="stToplam"></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto" id="stKaydetBtn" onclick="stKaydet()">Kaydet</button><button class="btn ikincil" style="width:auto" onclick="stKapat()">Vazgeç</button></span></div>
+      <div id="stMesaj" class="mesaj"></div>
     </div>
     <div id="ihBolge" class="gizli"><div style="margin-bottom:8px"><span id="ihDepo" class="spCip"></span></div><div id="ihCipler" class="ihCipler"></div><div id="ihKartlar" class="ihKartlar"></div></div>
     <div class="spFiltre"><input type="text" id="spAra" placeholder="Ara: ürün, kod, müşteri, not…" oninput="spCiz()" autocomplete="off"><select id="spDurumSec" onchange="spYukle()"><option value="acik">Açık Siparişler</option><option value="kapali">Kapalı Siparişler</option><option value="tumu">Tüm Siparişler</option></select></div>
@@ -2838,7 +2864,7 @@
       var cip = function (t, v, c) { return '<span class="spCip ' + (c || '') + '">' + t + ' ' + v + '</span>'; };
       var sb = g.serbest < 0 ? cip('Fazla ayrılmış', spSayi(-g.serbest), 'kirmizi') : (g.serbest > 0 && g.ayrilmamis > 0 ? cip('Dağıtılabilir', spSayi(Math.min(g.serbest, g.ayrilmamis)), 'sari') : cip('Serbest', spSayi(g.serbest), 'yesil'));
       var sira = {}, n = 0; g.satirlar.forEach(function (x) { if (x.durum === 'AÇIK') sira[x.no] = ++n; });  // öncelik sırası filtreden bağımsız
-      html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · tüm depolar (KALAN) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
+      html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
         cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '')) + '</div></div>' +
         '<div class="spSarma"><table class="spTablo"><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
@@ -2852,7 +2878,7 @@
     });
     var filtreli = ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].some(function (i) { return el(i).value; }) || sorun;
     el('spOzet').innerHTML = (filtreli ? '<b>Filtre: ' + spSayi(gosterilen) + ' satır gösteriliyor</b> · ' : '') + (el('spDurumSec').value === 'kapali' ? spSayi(spVeri.satirlar.length) + ' kapalı sipariş (tamamlanan / iptal) · ' : el('spDurumSec').value === 'tumu' ? spSayi(spVeri.satirlar.length) + ' sipariş (' + spSayi(acikSay) + ' açık, ' + spSayi(spVeri.satirlar.length - acikSay) + ' kapalı) · ' : spSayi(acikSay) + ' açık sipariş · ') + spSayi(gruplar.length) + ' ürün' + (sorunlu ? ' · <b style="color:#a8221a">' + sorunlu + ' üründe stok yetmiyor / fazla ayrılmış</b>' : '') +
-      ' · ' + (spMod === 'ihracat' ? 'Stok = İHRACAT deposu (hazır paletteki hariç)' : 'Stok = kullanılabilir (İHRACAT deposu, ayrılmış, iade, arızalı, teslim bekleyen hariç)');
+      ' · ' + (spMod === 'ihracat' ? 'Stok = İHRACAT deposu (hazır paletteki hariç)' : 'Stok = BAYİ deposu (hazır paletteki hariç)');
     el('spListe').innerHTML = html.join('') || '<div class="bos">' + (spVeri.satirlar.length ? 'Filtreye uyan sipariş yok.' : 'Henüz sipariş yok. "+ Yeni sipariş" ile ekleyin.') + '</div>';
   }
   function spUrunBul(t) {
@@ -3602,6 +3628,83 @@
   spModAyarla('yurtici');
   navGuncelle();
 </script>
+
+<script>
+  /* ===== Toplu sipariş formu ===== */
+  var stSatir = [];
+  function stDepo() { return spMod === 'ihracat' ? ((spVeri && spVeri.depo) || 'İHRACAT') : 'BAYİ'; }
+  function stSerbest(kod) {   // depo stoğu (palette olan hariç) − bu bölümdeki açık siparişlerde ayrılan (paletlenmemiş)
+    var g = spGruplar().filter(function (x) { return x.kod === kod; })[0];
+    var st = (spVeri && spVeri.stok && spVeri.stok[kod]) ? spVeri.stok[kod].kul : musait(kod, stDepo());
+    return { stok: st, serbest: st - (g ? (g.ayrNet || 0) : 0) };
+  }
+  function stTopluAc() {
+    var ih = spMod === 'ihracat';
+    spFormKapat();
+    stSatir = []; el('stMusteri').value = ''; el('stNot').value = ''; el('stUrun').value = ''; el('stTarih').value = ymd(new Date());
+    el('stUlkeK').classList.toggle('gizli', !ih); el('stUlkeK').parentNode.classList.toggle('yurtici', !ih);
+    if (ih) { el('stUlke').innerHTML = ihUlkeSecenek(ihSec || '', '— Ülke Seçin —'); el('stUlke').value = ihSec || ''; }
+    el('stStokB').textContent = ih ? 'İhracat Stoğu' : 'Bayi Stoğu';
+    el('stMesaj').className = 'mesaj'; el('stMesaj').textContent = '';
+    el('stForm').classList.remove('gizli'); stCiz();
+    el('siparisEkran').scrollIntoView({ behavior: 'smooth' }); el('stMusteri').focus();
+  }
+  function stKapat() { el('stForm').classList.add('gizli'); stSatir = []; }
+  function stUlkeDegisti() { var s = el('stUlke'); if (s.value === '__yeni') { var u = (prompt('Ülke adı:') || '').trim().toLocaleUpperCase('tr'); s.innerHTML = ihUlkeSecenek(u, '— Ülke Seçin —'); s.value = u; } }
+  function stEkle(u, adet) {
+    if (!u) return false;
+    var x = stSatir.filter(function (y) { return y.kod === u.kod; })[0];
+    if (x) x.adet += (adet || 1); else stSatir.push({ kod: u.kod, ad: u.ad, adet: adet || 1, ayr: 0 });
+    stCiz(); return true;
+  }
+  function stCiz() {
+    var t = 0, a = 0;
+    el('stSatirlar').innerHTML = stSatir.length ? stSatir.map(function (x, i) {
+      var b = stSerbest(x.kod), eksik = x.adet - Math.max(b.serbest, 0); t += x.adet; a += x.ayr;
+      var renk = b.serbest <= 0 ? 'kirmizi' : eksik > 0 ? 'sari' : 'yesil';
+      return '<tr><td><b>' + esc(x.kod) + '</b><br><small>' + esc(x.ad) + '</small></td><td class="s">' + spSayi(b.stok) + '</td><td class="s"><span class="spCip ' + renk + '">' + spSayi(b.serbest) + '</span></td>' +
+        '<td class="s"><input type="number" min="1" step="1" inputmode="numeric" value="' + x.adet + '" onchange="stDeg(' + i + ',\'adet\',this.value)"></td>' +
+        '<td class="s"><input type="number" min="0" step="1" inputmode="numeric" value="' + x.ayr + '" onchange="stDeg(' + i + ',\'ayr\',this.value)"></td>' +
+        '<td class="s"><button class="stSil" onclick="stSatir.splice(' + i + ',1);stCiz()">Sil</button></td></tr>' +
+        (eksik > 0 ? '<tr class="uyar"><td colspan="6">Siparişin ' + spSayi(eksik) + ' adedi serbest stokta yok — yine de kaydedilir, listede Eksik olarak görünür.</td></tr>' : '') +
+        (x.ayr > x.adet ? '<tr class="uyar"><td colspan="6" style="color:#a8221a">Ayrılan, sipariş adedinden fazla olamaz.</td></tr>' : '');
+    }).join('') : '<tr><td colspan="6" class="bos">Henüz ürün eklenmedi. Yukarıdaki kutuya kod veya ad yazın.</td></tr>';
+    el('stToplam').textContent = stSatir.length ? stSatir.length + ' ürün · toplam sipariş ' + spSayi(t) + ' ADET · ayrılan ' + spSayi(a) + ' ADET' : '';
+    el('stKaydetBtn').textContent = stSatir.length > 1 ? stSatir.length + ' Satırı Kaydet' : 'Kaydet';
+  }
+  function stDeg(i, alan, v) { var n = Math.max(alan === 'adet' ? 1 : 0, Math.floor(Number(v) || 0)); stSatir[i][alan] = n; stCiz(); }
+  function stKaydet() {
+    var m = el('stMesaj'), hata = function (t) { m.textContent = t; m.className = 'mesaj hata'; };
+    var mus = el('stMusteri').value.trim(), ih = spMod === 'ihracat';
+    if (!mus) return hata('Müşteri yazın.');
+    if (ih && (!el('stUlke').value || el('stUlke').value === '__yeni')) return hata('Ülke seçin.');
+    if (!stSatir.length) return hata('En az bir ürün ekleyin.');
+    if (stSatir.some(function (x) { return x.ayr > x.adet; })) return hata('Ayrılan, sipariş adedinden fazla olamaz.');
+    m.textContent = 'Kaydediliyor…'; m.className = 'mesaj bilgi'; el('stKaydetBtn').disabled = true;
+    api('POST', { pin: durum.pin, islem: 'siparisToplu', musteri: mus, tarih: el('stTarih').value, not: el('stNot').value.trim(), ihracat: ih, ulke: ih ? el('stUlke').value : '',
+      satirlar: stSatir.map(function (x) { return { kod: x.kod, adet: x.adet, ayrilan: x.ayr }; }) })
+      .then(function (j) { el('stKaydetBtn').disabled = false; stKapat(); spAcikZaman = 0; return spYukle().then(function () { el('spOzet').insertAdjacentHTML('afterbegin', '<b style="color:#1b6e35">Kaydedildi ✓ ' + esc(j.sonuc.no) + '</b> · '); }); })
+      .catch(function (e) { el('stKaydetBtn').disabled = false; hata(e.message); });
+  }
+  spOneriKur('stMusteri', 'stMusteriOneri', function () { return ((spVeri && spVeri.musteriler) || []).map(function (m) { return { b: m }; }); }, function (x) {
+    if (x && spMod === 'ihracat') { var u = ((ulkeBilgi || {}).musteriUlke || {})[x.b.toLocaleUpperCase('tr')]; if (u) { el('stUlke').innerHTML = ihUlkeSecenek(u, '— Ülke Seçin —'); el('stUlke').value = u; } }
+  });
+  spOneriKur('stUrun', 'stUrunOneri', function () { return (spUrunler || []).map(function (u) { return { b: u.kod, k: u.ad }; }); }, function (x) {
+    if (!x) return; if (stEkle(spUrunBul(x.b))) { el('stUrun').value = ''; setTimeout(function () { el('stUrun').focus(); }, 0); }
+  });
+  el('stUrun').addEventListener('keydown', function (e) {   // listeden seçilmeden Enter: kod / barkod tam eşleşirse ekle
+    if (e.key !== 'Enter' || !el('stUrunOneri').classList.contains('gizli') && el('stUrunOneri').querySelector('.aktif')) return;
+    var u = spUrunBul(this.value); if (!u) return;
+    e.preventDefault(); stEkle(u); this.value = ''; el('stUrunOneri').classList.add('gizli');
+  });
+  // "+ Yeni sipariş" → toplu form; mevcut satırı düzenleme eski formda kalır
+  var spFormAcSt = spFormAc;
+  spFormAc = function (no) { if (!no) { stTopluAc(); return; } stKapat(); return spFormAcSt.apply(this, arguments); };
+  var spModAyarlaSt = spModAyarla;
+  spModAyarla = function (m) { if (spMod !== m) stKapat(); return spModAyarlaSt.apply(this, arguments); };
+  var spOtomatikSt = spOtomatik;
+  spOtomatik = function () { if (!el('stForm').classList.contains('gizli')) return; return spOtomatikSt.apply(this, arguments); };
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -3647,10 +3750,10 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202172719';
+  var UYG_SURUM = '20261202175026';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
-    var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
+    var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
     return (durum && durum.liste && durum.liste.length) || acikForm || (el('paletModal') && !el('paletModal').classList.contains('gizli'));
   }
   function surumYenile() {
