@@ -505,6 +505,24 @@
   .bkTel { border-radius: 12px; padding: 12px; margin: 4px 0 6px; font-size: 13px; }
   .bkTel.kapali { background: #eef3ff; color: #1b3878; } .bkTel.acik { background: #e9f5ec; color: #1e5f2c; } .bkTel.yok { background: #fff4e0; color: #7a4600; }
   .bkTel .btn { margin-top: 8px; }
+
+  .ihCipler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .ihCip { border: 1px solid #cdd5e6; background: #fff; color: #1b2540; border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .ihCip.secili { background: #1f55d6; border-color: #1f55d6; color: #fff; }
+  .ihCip.ekle { color: #1f55d6; border-style: dashed; }
+  .ihKartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .ihKart { background: #fff; border: 1px solid #dde3ef; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .ihKart.secili { border: 2px solid #1f55d6; padding: 9px 11px; }
+  .ihKart b { font-size: 15px; }
+  .ihKart small { display: block; color: #5b6785; margin-top: 4px; line-height: 1.6; font-size: 12px; }
+  .ihTablo td small { color: #6b7488; }
+  .ihTablo tr.kapali td { color: #8a93a6; }
+  .ihPl { display: inline-block; background: #e6f1fb; color: #0c447c; border-radius: 6px; padding: 1px 6px; margin: 1px 2px 1px 0; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .ihMusteri { margin-top: 14px; border-top: 1px solid #e3e8f2; padding-top: 10px; }
+  .ihMusteri summary { cursor: pointer; font-weight: 700; color: #1f55d6; }
+  .ihMSatir { display: grid; grid-template-columns: 1fr 190px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0f2f7; font-size: 13px; }
+  .ihMSatir select { margin: 0; padding: 7px 8px; min-height: 0; font-size: 13px; }
+  @media (max-width: 560px) { .ihMSatir { grid-template-columns: 1fr 150px; } }
 </style>
 </head>
 <body>
@@ -516,6 +534,7 @@
   <button data-n="servis" onclick="navGit('servis')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg> Servis</button>
   <button data-n="rapor" onclick="navGit('rapor')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Raporlar</button>
   <button data-n="siparis" class="navGizli" onclick="navGit('siparis')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg> Siparişler</button>
+  <button data-n="ihracat" class="navGizli" onclick="navGit('ihracat')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> İhracat</button>
   <button data-n="personel" class="yonetimBtn" onclick="navGit('personel')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5.5-4-6.5"/></svg> Kullanıcılar</button>
   <div class="kullanici">
     <div class="kisiSatir"><div class="avatar" id="navAvatar"></div><div><b id="navAd"></b><small id="navRol"></small></div></div>
@@ -653,11 +672,12 @@
   <div id="paletModal" class="plModal gizli" onclick="if(event.target===this)paletKartKapat()"><div class="plKart" id="paletKartIc"></div></div>
   <div id="paletBaski"></div>
   <div id="siparisEkran" class="kart gizli">
-    <div class="spUst"><strong>Sipariş dökümü</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki" onclick="spFormAc()">+ Yeni sipariş</button><button class="btn ikincil" onclick="spExcel()">Excel</button><button class="btn ikincil" onclick="spYukle()" aria-label="Yenile">↻</button></div></div>
+    <div class="spUst"><strong>Sipariş dökümü</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki" onclick="spFormAc()">+ Yeni sipariş</button><button class="btn ikincil" onclick="navGit('ihracat')">İhracat</button><button class="btn ikincil" onclick="spExcel()">Excel</button><button class="btn ikincil" onclick="spYukle()" aria-label="Yenile">↻</button></div></div>
     <div id="spForm" class="spForm gizli">
       <input type="hidden" id="spNo">
       <label>Ürün (stok kodu)</label><div class="spAc"><input type="text" id="spUrun" autocomplete="off" placeholder="Kodu veya adını yazın (örn. AGF 140)"><div id="spUrunOneri" class="spOneri gizli"></div></div>
       <label>Müşteri</label><div class="spAc"><input type="text" id="spMusteri" autocomplete="off" placeholder="Firma adı"><div id="spMusteriOneri" class="spOneri gizli"></div></div>
+      <label>Ülke (İhracat)</label><select id="spUlke" onchange="spUlkeDegisti()"></select><div id="spUlkeBilgi" style="font-size:12px;color:#6b7488;margin-top:4px">Yurt içi müşteride boş bırakın. Ülke müşteriye kaydedilir; o müşterinin tüm siparişleri ve paletleri İhracat ekranında bu ülkede görünür.</div>
       <div class="iki"><div><label>Sipariş tarihi</label><input type="date" id="spTarih"></div><div><label>Not</label><input type="text" id="spNot" autocomplete="off" placeholder="Stand, iskonto…"></div></div>
       <div class="iki"><div><label>Sipariş adedi</label><input type="number" id="spAdet" min="1" step="1" inputmode="numeric"></div><div><label>Ayrılan (opsiyon)</label><input type="number" id="spAyrilan" min="0" step="1" inputmode="numeric" placeholder="0"></div></div>
       <div id="spSevkSatir" class="iki gizli"><div><label>Sevk edilen</label><input type="number" id="spSevk" min="0" step="1" inputmode="numeric"></div><div style="font-size:12px;color:#6b7488;align-self:end;padding-bottom:8px">Çıkış siparişe bağlanmadan yapıldıysa sevk edilen adedi buradan girin. Stok değişmez.</div></div>
@@ -676,6 +696,20 @@
     <label class="spSecim"><input type="checkbox" id="spSorun" onchange="spCiz()"> Sadece stoğu yetmeyen / fazla ayrılan ürünler</label>
     <div id="spOzet"></div>
     <div id="spListe"><div class="bos">Yükleniyor…</div></div>
+  </div>
+
+  <div id="ihracatEkran" class="kart gizli">
+    <div class="spUst"><strong>İhracat</strong><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span id="ihDepo" class="spCip"></span><button class="btn spDuzenYetki" onclick="ihYeniSiparis()">+ Yeni İhracat Siparişi</button><button class="btn ikincil" onclick="ihExcel()">Excel</button><button class="btn ikincil" onclick="ihYukle()" aria-label="Yenile">↻</button></div></div>
+    <div id="ihCipler" class="ihCipler"></div>
+    <div id="ihKartlar" class="ihKartlar"></div>
+    <div class="spFiltre"><input type="text" id="ihAra" placeholder="Ara: ürün, kod, müşteri, sipariş no…" oninput="ihCiz()" autocomplete="off"><select id="ihDurum" onchange="ihCiz()"><option value="acik">Açık Siparişler</option><option value="kapali">Kapalı Siparişler</option><option value="tumu">Tüm Siparişler</option></select></div>
+    <div id="ihOzet" style="font-size:13px;color:#4a5568;margin:8px 0"></div>
+    <div class="spSarma"><table class="spTablo ihTablo"><thead><tr><th>Sipariş No</th><th>Tarih</th><th>Ülke</th><th>Müşteri</th><th>Ürün</th><th class="s">Sipariş</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Palet</th></tr></thead><tbody id="ihListe"><tr><td colspan="9" class="bos">Yükleniyor…</td></tr></tbody></table></div>
+    <details id="ihMusteriKutu" class="ihMusteri"><summary>Müşteri – Ülke Eşleştirme</summary>
+      <div style="font-size:12px;color:#6b7488;margin:6px 0 8px">Bir müşteriye ülke verince o müşterinin tüm siparişleri ve paletleri o ülkede görünür. Yurt içi müşteriyi boş bırakın.</div>
+      <input type="text" id="ihMusAra" placeholder="Müşteri ara…" oninput="ihMusteriCiz()" autocomplete="off" style="margin-bottom:8px">
+      <div id="ihMusteriListe"></div>
+    </details>
   </div>
   <div id="raporlar" class="kart gizli">
     <div class="satir" style="align-items:center;margin-bottom:8px"><div><strong>Raporlar</strong></div><button class="btn dar ikincil" onclick="raporAcKapat()">← Okutmaya dön</button></div>
@@ -3264,7 +3298,7 @@
     Promise.all([p ? Promise.resolve(p) : paletGetir(no), jsBarcodeYukle()]).then(function (r) {
       var p = r[0], k = el('paletBaski');
       k.innerHTML = '<div class="plE"><div class="ust"><b>AYAS</b><span>' + esc(p.depo) + '<br>' + esc(plTarih(p.tarih)) + '</span></div>' +
-        '<div class="no">' + esc(p.no) + '</div><div class="mus">' + esc(p.musteri) + '</div>' +
+        '<div class="no">' + esc(p.no) + '</div><div class="mus">' + esc(p.musteri) + '</div>' + (p.ulke ? '<div class="mus" style="font-size:22pt;margin-top:1mm">İHRACAT · ' + esc(p.ulke) + '</div>' : '') +
         '<svg id="plBarkod"></svg><div class="barNo">' + esc(p.no) + '</div>' +
         '<table><thead><tr><th>Stok kodu</th><th>Ürün</th><th class="s">Adet</th></tr></thead><tbody>' +
         p.kalemler.map(function (x) { return '<tr><td><b>' + esc(x.kod) + '</b></td><td>' + esc(x.ad) + '</td><td class="s">' + x.adet + '</td></tr>'; }).join('') +
@@ -3460,6 +3494,154 @@
   };
 </script>
 
+
+<script>
+  /* ===== İHRACAT: ülkeye göre siparişler (ülke müşteriye bağlı) ===== */
+  var ihVeri = null, ihSec = '', ihSonYukle = 0;
+  function ihYetki() { return yetkiVar('siparis_gor') || yetkiVar('siparis_duzenle'); }
+  function ihAc() {
+    if (!durum.ben || !ihYetki()) return;
+    if (typeof akis !== 'undefined' && akis) kameraKapat();
+    ['uygulama', 'raporlar', 'servisEkran', 'anaPanel', 'siparisEkran'].forEach(function (id) { el(id).classList.add('gizli'); });
+    el('ihracatEkran').classList.remove('gizli');
+    document.body.classList.toggle('spDuzenYok', !yetkiVar('siparis_duzenle'));
+    window.scrollTo({ top: 0 });
+    ihYukle(); navGuncelle();
+  }
+  function ihYukle() {
+    if (!ihVeri) el('ihListe').innerHTML = '<tr><td colspan="9" class="bos">Yükleniyor…</td></tr>';
+    else el('ihOzet').innerHTML = '<b style="color:#1f55d6">Güncelleniyor…</b>';
+    ihSonYukle = Date.now();
+    return panelGet('?islem=ihracat&_=' + Date.now()).then(function (j) { ihVeri = j.ihracat; ulkeBilgi = { ulkeler: ihVeri.ulkeler, musteriUlke: ihVeri.musteriUlke }; ihCiz(); ihMusteriCiz(); })
+      .catch(function (e) { el('ihListe').innerHTML = '<tr><td colspan="9" class="bos">' + esc(e.message) + '</td></tr>'; });
+  }
+  setInterval(function () { if (!el('ihracatEkran').classList.contains('gizli') && !document.hidden && Date.now() - ihSonYukle > 45000) ihYukle(); }, 5000);
+  function ihUlkeSec(u) { ihSec = u; ihCiz(); }
+  function ihPaletler(x) {   // bu müşterinin bu üründeki hazır paletleri
+    return (ihVeri.paletler || []).filter(function (p) { return p.durum === 'HAZIR' && p.musteri.toLocaleUpperCase('tr') === x.musteri.toLocaleUpperCase('tr') && p.kalemler.some(function (k) { return k.kod === x.kod; }); });
+  }
+  function ihSatirUyar(x) {
+    var d = el('ihDurum').value, ara = el('ihAra').value.trim().toLocaleUpperCase('tr');
+    if (ihSec && x.ulke !== ihSec) return false;
+    if (d === 'acik' && x.durum !== 'AÇIK') return false;
+    if (d === 'kapali' && x.durum === 'AÇIK') return false;
+    return !ara || (x.no + ' ' + x.kod + ' ' + x.ad + ' ' + x.musteri + ' ' + x.not + ' ' + x.ulke).toLocaleUpperCase('tr').indexOf(ara) >= 0;
+  }
+  function ihCiz() {
+    if (!ihVeri) return;
+    var v = ihVeri, ul = v.ulkeler.slice(), duz = yetkiVar('siparis_duzenle');
+    v.satirlar.forEach(function (x) { if (ul.indexOf(x.ulke) < 0) ul.push(x.ulke); });
+    if (ihSec && ul.indexOf(ihSec) < 0) ihSec = '';
+    el('ihDepo').textContent = v.depo + ' Depo Stoğu: ' + spSayi(v.depoStok) + ' ADET';
+    el('ihCipler').innerHTML = '<button class="ihCip' + (ihSec ? '' : ' secili') + '" onclick="ihUlkeSec(\'\')">Tüm Ülkeler</button>' +
+      ul.map(function (u) { return '<button class="ihCip' + (ihSec === u ? ' secili' : '') + '" onclick="ihUlkeSec(\'' + esc(u) + '\')">' + esc(u) + '</button>'; }).join('') +
+      (duz ? '<button class="ihCip ekle" onclick="ihUlkeEkle()">+ Ülke Ekle</button>' : '');
+    // Ülke kartları
+    var o = {}; ul.forEach(function (u) { o[u] = { acik: 0, bekleyen: 0, ayrilan: 0, palet: 0, paletAdet: 0, musteri: {} }; });
+    v.satirlar.forEach(function (x) { var k = o[x.ulke]; if (!k || x.durum !== 'AÇIK') return; k.acik++; k.bekleyen += Math.max(0, x.adet - x.sevk); k.ayrilan += x.ayrilan; k.musteri[x.musteri] = 1; });
+    (v.paletler || []).forEach(function (p) { var k = o[p.ulke]; if (k && p.durum === 'HAZIR') { k.palet++; k.paletAdet += p.toplam; } });
+    el('ihKartlar').innerHTML = ul.length ? ul.map(function (u) {
+      var k = o[u];
+      return '<div class="ihKart' + (ihSec === u ? ' secili' : '') + '" onclick="ihUlkeSec(\'' + esc(u) + '\')"><b>' + esc(u) + '</b><small>' +
+        'Açık Sipariş: ' + k.acik + ' satır · ' + Object.keys(k.musteri).length + ' firma<br>Bekleyen: ' + spSayi(k.bekleyen) + ' ADET · Ayrılan: ' + spSayi(k.ayrilan) + ' ADET<br>' +
+        'Hazır Palet: ' + k.palet + (k.palet ? ' (' + spSayi(k.paletAdet) + ' ADET)' : '') + '<br>Bu Ay Sevk: ' + spSayi((v.buAySevk || {})[u] || 0) + ' ADET</small></div>';
+    }).join('') : '<div class="bos" style="grid-column:1/-1">Henüz ülke yok. ' + (duz ? '"+ Ülke Ekle" ile ülke ekleyin, sonra aşağıdaki "Müşteri – Ülke Eşleştirme" bölümünden müşterilere ülke verin.' : '') + '</div>';
+    // Sipariş listesi
+    var l = v.satirlar.filter(ihSatirUyar), top = { adet: 0, ayr: 0, sevk: 0 };
+    el('ihListe').innerHTML = l.length ? l.map(function (x) {
+      var acik = x.durum === 'AÇIK', pl = acik ? ihPaletler(x) : [];
+      top.adet += x.adet; top.ayr += x.ayrilan; top.sevk += x.sevk;
+      return '<tr class="' + (acik ? '' : 'kapali') + '"><td><b>' + esc(x.no) + '</b>' + (acik ? '' : '<br><small>' + esc(x.durum) + '</small>') + '</td><td>' + esc(spTarihYaz(x.tarih)) + '</td><td>' + esc(x.ulke) + '</td><td><b>' + esc(x.musteri) + '</b></td>' +
+        '<td><b>' + esc(x.kod) + '</b><br><small>' + esc(x.ad) + '</small></td><td class="s">' + spSayi(x.adet) + '</td><td class="s">' + spSayi(x.ayrilan) + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') + '</td>' +
+        '<td>' + (pl.length ? pl.map(function (p) { return '<span class="ihPl" onclick="paletKartAc && paletKartAc(\'' + esc(p.no) + '\')">' + esc(p.no) + '</span>'; }).join('') : '—') + '</td></tr>';
+    }).join('') : '<tr><td colspan="9" class="bos">' + (v.satirlar.length ? 'Bu seçime uyan sipariş yok.' : 'İhracat siparişi yok. Siparişte müşteriye ülke verince burada görünür.') + '</td></tr>';
+    el('ihOzet').innerHTML = (ihSec ? '<b>' + esc(ihSec) + '</b> · ' : '<b>Tüm Ülkeler</b> · ') + spSayi(l.length) + ' sipariş satırı · Sipariş ' + spSayi(top.adet) + ' · Ayrılan ' + spSayi(top.ayr) + ' · Sevk ' + spSayi(top.sevk) + ' ADET';
+  }
+  function ihUlkeEkle() {
+    var t = prompt('Eklenecek ülke adı (örn. Irak):'); if (!t || !t.trim()) return;
+    api('POST', { pin: durum.pin, islem: 'ulkeAta', ulke: t.trim() }).then(function (j) { ihSec = t.trim().toLocaleUpperCase('tr'); return ihYukle(); }).catch(function (e) { alert(e.message); });
+  }
+  function ihMusteriCiz() {
+    if (!ihVeri) return;
+    var duz = yetkiVar('siparis_duzenle'), ara = el('ihMusAra').value.trim().toLocaleUpperCase('tr');
+    var ms = ihVeri.musteriler.filter(function (m) { return !ara || m.toLocaleUpperCase('tr').indexOf(ara) >= 0; });
+    el('ihMusteriListe').innerHTML = ms.length ? ms.map(function (m) {
+      var u = ihVeri.musteriUlke[m.toLocaleUpperCase('tr')] || '';
+      return '<div class="ihMSatir"><span><b>' + esc(m) + '</b></span>' + (duz ? '<select data-rol="ulke" data-m="' + esc(m) + '" onchange="ihMusteriAta(this)">' + ihUlkeSecenek(u) + '</select>' : '<span>' + (esc(u) || '—') + '</span>') + '</div>';
+    }).join('') : '<div class="bos">Siparişlerde müşteri yok.</div>';
+  }
+  function ihUlkeSecenek(sec) {
+    var ul = ((ihVeri || ulkeBilgi || {}).ulkeler || []).slice(); if (sec && ul.indexOf(sec) < 0) ul.push(sec);
+    return '<option value="">— Yurt İçi —</option>' + ul.map(function (u) { return '<option value="' + esc(u) + '"' + (u === sec ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '<option value="__yeni">+ Yeni Ülke…</option>';
+  }
+  function ihMusteriAta(sel) {
+    var m = sel.getAttribute('data-m'), u = sel.value;
+    if (u === '__yeni') { u = (prompt('Ülke adı:') || '').trim(); if (!u) { ihMusteriCiz(); return; } }
+    sel.disabled = true;
+    api('POST', { pin: durum.pin, islem: 'ulkeAta', musteri: m, ulke: u }).then(function () { return ihYukle(); }).catch(function (e) { alert(e.message); ihMusteriCiz(); });
+  }
+  function ihYeniSiparis() {
+    var u = ihSec; navGit('siparis'); spFormAc(); el('spUlke').value = u || ''; spUlkeDegisti();
+  }
+  function ihExcel() {
+    if (!ihVeri) return;
+    var l = ihVeri.satirlar.filter(ihSatirUyar); if (!l.length) { alert('İndirilecek sipariş yok.'); return; }
+    xlsxHazir().then(function () {
+      var wb = XLSX.utils.book_new();
+      sayfaEkle(wb, 'İhracat', ['Sipariş No', 'Sipariş Tarihi', 'Ülke', 'Müşteri', 'Stok Kodu', 'Ürün Adı', 'Sipariş', 'Ayrılan', 'Sevk', 'Durum', 'Hazır Palet', 'Not'],
+        l.map(function (x) { return [x.no, spTarihYaz(x.tarih), x.ulke, x.musteri, x.kod, x.ad, x.adet, x.ayrilan, x.sevk, x.durum, ihPaletler(x).map(function (p) { return p.no; }).join(', '), x.not]; }),
+        [10, 12, 14, 24, 18, 30, 8, 8, 7, 10, 16, 28]);
+      XLSX.writeFile(wb, 'Ihracat_' + (ihSec || 'Tum') + '_' + ymd(new Date()) + '.xlsx');
+    });
+  }
+  // Sipariş formu: ülke (müşteriye bağlı)
+  var ulkeBilgi = null;
+  function spUlkeDoldur(sec) {
+    el('spUlke').innerHTML = ihUlkeSecenek(sec || ''); el('spUlke').value = sec || '';
+  }
+  function spUlkeMusteri() { var m = el('spMusteri').value.trim().toLocaleUpperCase('tr'); return m && ulkeBilgi ? (ulkeBilgi.musteriUlke[m] || '') : ''; }
+  function spUlkeDegisti() {
+    var s = el('spUlke');
+    if (s.value === '__yeni') { var u = (prompt('Ülke adı:') || '').trim().toLocaleUpperCase('tr'); spUlkeDoldur(u); }
+    var m = el('spMusteri').value.trim(), es = spUlkeMusteri();
+    el('spUlkeBilgi').innerHTML = m && es !== s.value ? '<b style="color:#7a5200">' + esc(m) + ' şu an ' + (es ? esc(es) : 'yurt içi') + ' — kaydedince ' + (s.value ? esc(s.value) : 'yurt içi') + ' olur (tüm siparişleri).</b>' :
+      'Yurt içi müşteride boş bırakın. Ülke müşteriye kaydedilir; o müşterinin tüm siparişleri ve paletleri İhracat ekranında bu ülkede görünür.';
+  }
+  el('spMusteri').addEventListener('input', function () { spUlkeDoldur(spUlkeMusteri()); spUlkeDegisti(); });
+  el('spMusteri').addEventListener('blur', function () { setTimeout(function () { spUlkeDoldur(spUlkeMusteri()); spUlkeDegisti(); }, 200); });
+  var spYukleIh = spYukle;
+  spYukle = function () { return spYukleIh.apply(this, arguments).then(function (r) { if (spVeri && spVeri.ulke) ulkeBilgi = spVeri.ulke; return r; }); };
+  var spFormAcIh = spFormAc;
+  spFormAc = function (no) { spFormAcIh.apply(this, arguments); spUlkeDoldur(spUlkeMusteri()); spUlkeDegisti(); };
+  // Kaydederken ülkeyi de gönder: api çağrısına "ulke" eklenir
+  var apiIh = api;
+  api = function (yontem, veri) {
+    if (veri && veri.islem === 'siparisKaydet' && el('spUlke') && !veri.hasOwnProperty('ulke')) { var u = el('spUlke').value; veri.ulke = u === '__yeni' ? '' : u; }
+    return apiIh.apply(this, arguments);
+  };
+  // Menü / ekran geçişleri
+  var navGitIh = navGit;
+  navGit = function (n) { if (n === 'ihracat') { ihAc(); return; } el('ihracatEkran').classList.add('gizli'); navGitIh(n); };
+  var navGuncelleIh = navGuncelle;
+  navGuncelle = function () {
+    navGuncelleIh();
+    var var_ = !!durum.ben && ihYetki();
+    document.querySelectorAll('#yanMenu [data-n="ihracat"]').forEach(function (x) { x.classList.toggle('navGizli', !var_); });
+    if (!el('ihracatEkran').classList.contains('gizli')) {
+      if (!var_ || !el('girisEkrani').classList.contains('gizli')) { el('ihracatEkran').classList.add('gizli'); return; }
+      document.querySelectorAll('#yanMenu [data-n], #altMenu [data-n]').forEach(function (x) { x.classList.toggle('secili', x.dataset.n === (x.closest('#altMenu') ? 'siparis' : 'ihracat')); });
+      el('sayfaBaslik').textContent = 'İhracat';
+    }
+  };
+  ['uygulama', 'raporlar', 'servisEkran', 'anaPanel', 'siparisEkran'].forEach(function (id) {
+    new MutationObserver(function () { if (!el(id).classList.contains('gizli') && !el('ihracatEkran').classList.contains('gizli')) el('ihracatEkran').classList.add('gizli'); }).observe(el(id), { attributes: true, attributeFilter: ['class'] });
+  });
+  new MutationObserver(function () { navGuncelle(); }).observe(el('ihracatEkran'), { attributes: true, attributeFilter: ['class'] });
+  var cikisYapIh = cikisYap;
+  cikisYap = function (m) { el('ihracatEkran').classList.add('gizli'); ihVeri = null; ulkeBilgi = null; return cikisYapIh(m); };
+  spUlkeDoldur('');
+  navGuncelle();
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -3505,7 +3687,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202161710';
+  var UYG_SURUM = '20261202171055';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
