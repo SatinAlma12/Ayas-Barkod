@@ -714,6 +714,7 @@
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
+      <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option></select>
       <select id="raporTur" class="gizli" onchange="raporCiz()"><option value="">Tümü</option><option>GİRİŞ</option><option>TRANSFER</option><option>ÇIKIŞ</option><option>SAYIM</option></select>
     </div>
     <div id="stokFiltre">
@@ -1363,7 +1364,7 @@
         var farkli = r.farklar.filter(function (f) { return f.fark !== 0; });
         ss.innerHTML = '<strong>Sayım sonucu:</strong> ' + (farkli.length ? farkli.length + ' üründe fark var (karşılaştırma: ' + esc(r.sayimKarsi || 'sistem') + '). Stok değiştirilmedi.' : 'Fark yok, sayım ' + esc(r.sayimKarsi || 'sistem') + ' ile tutuyor.') +
           '<div class="farklar">' + farkli.map(function (f) {
-            return '<div>' + esc(f.kod) + ': sistem ' + f.sistem + ', sayılan ' + f.sayilan + ' → <b>' + (f.fark > 0 ? '+' : '') + f.fark + '</b></div>';
+            return '<div>' + esc(f.kod) + ': sistem ' + f.sistem + ', sayılan ' + (f.parca ? 'bugün ' + f.parca.join(' + ') + ' = ' + f.gunToplam : f.sayilan) + ' → <b>' + (f.fark > 0 ? '+' : '') + f.fark + '</b></div>';
           }).join('') + '</div>';
         ss.className = 'mesaj bilgi';
       } else ss.className = 'mesaj bilgi gizli';
@@ -1402,6 +1403,7 @@
     document.querySelectorAll('.sekmeler button').forEach(function (b) { b.classList.toggle('secili', b.getAttribute('data-r') === t); });
     el('raporTur').classList.toggle('gizli', t !== 'hareket');
     el('iadeYerFiltre').classList.toggle('gizli', t !== 'iade');
+    el('sayimGorunum').classList.toggle('gizli', t !== 'sayim');
     el('stokFiltre').classList.toggle('gizli', t !== 'stok');
     el('tarihFiltre').classList.toggle('gizli', t === 'stok' || t === 'ayrilan');
     el('raporAra').placeholder = t === 'iade' ? 'Ara: ürün, müşteri, arıza sebebi…' : 'Ara: ürün, kod, fiş, müşteri…';
@@ -1545,9 +1547,9 @@
         }
         html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b></span><b' + (s.adet < 0 ? ' class="eksi"' : '') + '>' + s.adet + ' ADET</b></div><div class="alt">' + esc(s.ad) + '</div></div>';
       } else {
-        html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b> · ' + esc(s.yer) + '</span><span><b' + (s.fark < 0 ? ' class="eksi"' : '') + '>' + (s.fark > 0 ? '+' : '') + s.fark + '</b>' + (yetkiVar('duzelt') ? '<button class="silbtn duzbtn" style="color:#254BA0" onclick="sayimDuzelt(' + i + ')">Düzelt</button>' : '') + '<button class="silbtn" onclick="satirSilRapor(' + i + ')">Sil</button></span></div>' +
-          '<div class="alt">' + esc(s.ad) + ' · sistem ' + s.sistem + ' · sayılan ' + s.sayilan + (s.not ? ' · ' + esc(s.not) : '') + '</div>' +
-          '<div class="alt">' + esc(s.tarih) + ' · <span class="fislink" onclick="fisFiltre(\'' + esc(s.fis) + '\')">' + esc(s.fis) + '</span> · ' + esc(s.okutan) + '</div></div>';
+        html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b> · ' + esc(s.yer) + '</span><span><b' + (s.fark < 0 ? ' class="eksi"' : '') + '>' + (s.fark > 0 ? '+' : '') + s.fark + '</b>' + (s.birlesik ? '' : (yetkiVar('duzelt') ? '<button class="silbtn duzbtn" style="color:#254BA0" onclick="sayimDuzelt(' + i + ')">Düzelt</button>' : '') + '<button class="silbtn" onclick="satirSilRapor(' + i + ')">Sil</button>') + '</span></div>' +
+          '<div class="alt">' + esc(s.ad) + ' · sistem ' + s.sistem + ' · sayılan ' + (s.birlesik && s.parca.length > 1 ? '<b>' + s.parca.join(' + ') + ' = ' + s.sayilan + '</b>' : s.sayilan) + (s.not && !s.birlesik ? ' · ' + esc(s.not) : '') + '</div>' +
+          '<div class="alt">' + esc(s.tarih) + ' · ' + (s.birlesik ? s.fisler.map(function (f) { return '<span class="fislink" onclick="fisFiltre(\'' + esc(f) + '\')">' + esc(f) + '</span>'; }).join(', ') : '<span class="fislink" onclick="fisFiltre(\'' + esc(s.fis) + '\')">' + esc(s.fis) + '</span>') + ' · ' + esc(s.okutan) + '</div></div>';
       }
     });
     if (raporTuru === 'iade') {
@@ -3430,6 +3432,35 @@
 </script>
 
 <script>
+  /* ===== Sayım raporu: aynı gün aynı ürünün sayımları birleşik (18 + 1 = 19) ===== */
+  function sayimBirlestir(l) {
+    var aktif = {}, gruplar = [];   // aktif: ürün|yer|gün → şu anki grup
+    l.slice().reverse().forEach(function (s) {   // rapor en yeni üstte gelir; eskiden yeniye topla
+      var a = s.kod + '|' + s.yer + '|' + s.gun, x = aktif[a], ac = String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0;
+      if (!x || ac || x.kapali) {   // açılış kendi başına kapalı sayım; sonrası yeni sayım
+        x = aktif[a] = { birlesik: true, kod: s.kod, ad: s.ad, yer: s.yer, gun: s.gun, sayilan: 0, parca: [], fisler: [], okutanlar: [], kapali: ac };
+        gruplar.push(x);
+      }
+      x.sayilan += Number(s.sayilan) || 0; x.parca.push(Number(s.sayilan) || 0);
+      if (x.fisler.indexOf(s.fis) < 0) x.fisler.push(s.fis);
+      if (s.okutan && x.okutanlar.indexOf(s.okutan) < 0) x.okutanlar.push(s.okutan);
+      x.sistem = Number(s.sistem) || 0; x.tarih = s.tarih;
+    });
+    return gruplar.reverse().map(function (x) {
+      x.fark = x.sayilan - x.sistem; x.fis = x.fisler.join(', '); x.okutan = x.okutanlar.join(', ');
+      x.not = x.parca.length > 1 ? 'Birleşik: ' + x.parca.join(' + ') + ' = ' + x.sayilan : ''; return x;
+    });
+  }
+  var filtreliSatirlarSb = filtreliSatirlar;
+  filtreliSatirlar = function () {
+    var l = filtreliSatirlarSb.apply(this, arguments);
+    if (raporTuru !== 'sayim' || el('sayimGorunum').value !== 'urun') return l;
+    if (/^(AYS-\d+|[GTCS]\d{8}-\d{3})$/.test(el('raporAra').value.trim().toUpperCase())) return l;   // fiş aranıyorsa fiş satırları
+    return sayimBirlestir(l);
+  };
+</script>
+
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -3474,7 +3505,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202142908';
+  var UYG_SURUM = '20261202143957';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = el('spForm') && !el('spForm').classList.contains('gizli');
