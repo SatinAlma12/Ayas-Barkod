@@ -572,6 +572,16 @@
   .fmNot { border-radius: 10px; padding: 8px 11px; margin-top: 8px; font-size: 14px; }
   .fmDug { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; } .fmDug .btn { width: auto; margin: 0; padding: 10px 16px; }
   @media (max-width: 520px) { .fmBilgi { grid-template-columns: 1fr; } .fmArka { padding-top: 12px; } }
+
+  .urunLink { cursor: pointer; text-decoration: underline dotted #9fb3e6; text-underline-offset: 3px; }
+  .urunLink:hover { color: #1f55d6; text-decoration-color: #1f55d6; }
+  .utDepolar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .utDepo { border: 1px solid #cdd5e6; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .utDepo b { margin-left: 4px; } .utDepo.secili { background: #1f55d6; color: #fff; border-color: #1f55d6; } .utDepo.bos { opacity: .45; cursor: default; }
+  .utIki { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #utModal label { display: block; font-size: 13px; color: #4a5568; margin: 8px 0 4px; }
+  #utModal select, #utModal input { width: 100%; box-sizing: border-box; }
+  #utModal .fmDug .btn { flex: 1; }
 </style>
 </head>
 <body>
@@ -661,6 +671,25 @@
     <div class="fmKutu" role="dialog" aria-modal="true">
       <div class="fmUst"><div><div class="fmBaslik" id="fmBaslik">Fiş</div><div class="fmAlt" id="fmAlt"></div></div><button class="fmX" onclick="fisKapat()" aria-label="Kapat">×</button></div>
       <div id="fmIc"><div class="bos">Yükleniyor…</div></div>
+    </div>
+  </div>
+
+  <div id="utModal" class="fmArka gizli" onclick="if(event.target===this)utKapat()">
+    <div class="fmKutu" role="dialog" aria-modal="true" style="max-width:520px">
+      <div class="fmUst"><div><div class="fmBaslik" id="utBaslik">Transfer</div><div class="fmAlt" id="utAd"></div></div><button class="fmX" onclick="utKapat()" aria-label="Kapat">×</button></div>
+      <div id="utDepolar" class="utDepolar"></div>
+      <div class="utIki">
+        <div><label>Nereden</label><select id="utKaynak" data-rol="yer" onchange="utCiz()"></select></div>
+        <div><label>Nereye</label><select id="utHedef" data-rol="yer" onchange="utCiz()"></select></div>
+      </div>
+      <div class="utIki">
+        <div><label>Adet</label><input type="number" id="utAdet" min="1" step="1" inputmode="numeric" value="1" oninput="utCiz()"></div>
+        <div id="utMusK" class="gizli"><label>Müşteri</label><input type="text" id="utMusteri" autocomplete="off" placeholder="Kime ayrılıyor"></div>
+      </div>
+      <label>Not (isteğe bağlı)</label><input type="text" id="utNot" autocomplete="off" placeholder="Örn. raf düzenleme">
+      <div id="utUyari" class="fmNot gizli"></div>
+      <div class="fmDug"><button class="btn" id="utKaydetBtn" onclick="utKaydet()">Transfer Et</button><button class="btn ikincil" onclick="utKapat()">Vazgeç</button></div>
+      <div id="utMesaj" class="mesaj"></div>
     </div>
   </div>
   <!-- SERVİS KAYITLARI -->
@@ -3930,6 +3959,100 @@
   var fisFiltreIlk = fisFiltre;
   fisFiltre = function (f) { if (raporTuru === 'hareket' && !/^SAY/.test(f)) { fisAc(f); return; } return fisFiltreIlk.apply(this, arguments); };
 </script>
+
+<script>
+  /* ===== Ürüne tıkla → hızlı transfer ===== */
+  var utKod = '';
+  function utYetki() { return yetkiVar('okut_transfer'); }
+  function utKaynaklar() { return yerler.filter(function (y) { return musait(utKod, y) > 0; }); }
+  function utHedefler(k) { return yerler.filter(function (y) { return y !== k && y !== sayimYer; }); }
+  function urunTransfer(kod) {
+    var u = urunByKey[kod] || urunByKey[normal(kod)]; if (!u) return;
+    if (!utYetki()) { alert('Transfer yetkiniz yok.'); return; }
+    utKod = u.kod;
+    el('utBaslik').textContent = 'Transfer · ' + u.kod; el('utAd').textContent = u.ad;
+    var ks = utKaynaklar(), ilk = ks.indexOf(sayimYer) >= 0 ? sayimYer : ks[0] || yerler[0];
+    el('utKaynak').innerHTML = yerler.map(function (y) { return '<option value="' + esc(y) + '">' + esc(y) + (y === sayimYer ? ' (dağıtılmamış)' : '') + ' · ' + musait(utKod, y) + '</option>'; }).join('');
+    el('utKaynak').value = ilk; utHedefDoldur();
+    el('utAdet').value = 1; el('utNot').value = ''; el('utMusteri').value = '';
+    el('utMesaj').className = 'mesaj'; el('utMesaj').textContent = ''; el('utKaydetBtn').disabled = false;
+    el('utModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+    utCiz(); setTimeout(function () { el('utAdet').select(); }, 50);
+  }
+  function utHedefDoldur() {
+    var k = el('utKaynak').value, eski = el('utHedef').value, h = utHedefler(k);
+    el('utHedef').innerHTML = h.map(function (y) { return '<option value="' + esc(y) + '">' + esc(y) + '</option>'; }).join('');
+    el('utHedef').value = h.indexOf(eski) >= 0 ? eski : (h.filter(function (y) { return musteriZorunlu.indexOf(y) < 0 && iadeYerler.indexOf(y) < 0; })[0] || h[0]);
+  }
+  function utDepoSec(y) { if (musait(utKod, y) <= 0) return; el('utKaynak').value = y; utCiz(); }
+  function utCiz() {
+    var k = el('utKaynak').value;
+    if (k === el('utHedef').value || utHedefler(k).indexOf(el('utHedef').value) < 0) utHedefDoldur();
+    var h = el('utHedef').value, m = musait(utKod, k), a = parseInt(el('utAdet').value, 10) || 0;
+    el('utDepolar').innerHTML = yerler.concat(['_YOLDA']).map(function (y) {
+      var n = y === '_YOLDA' ? ((stok[utKod] || {})._YOLDA || 0) : musait(utKod, y); if (!n && y !== k) return '';
+      var ad = y === '_YOLDA' ? 'Teslim Bekliyor' : y === sayimYer ? y + ' (dağıtılmamış)' : y;
+      return '<button class="utDepo' + (y === k ? ' secili' : '') + (n <= 0 || y === '_YOLDA' ? ' bos' : '') + '" onclick="utDepoSec(\'' + esc(y) + '\')">' + esc(ad) + '<b>' + n + '</b></button>';
+    }).join('') || '<span style="color:#a8221a;font-size:13px">Bu ürün hiçbir depoda yok.</span>';
+    el('utMusK').classList.toggle('gizli', musteriZorunlu.indexOf(h) < 0);
+    var u = el('utUyari'), t = '';
+    if (m <= 0) t = k + ' deposunda bu üründen yok.';
+    else if (a > m) t = k + ' deposunda ' + m + ' adet var; ' + a + ' gönderilemez.';
+    u.textContent = t; u.className = 'fmNot' + (t ? '' : ' gizli'); u.style.background = '#fde0de'; u.style.color = '#a8221a';
+    el('utKaydetBtn').textContent = a > 0 ? a + ' ADET ' + k + ' → ' + h : 'Transfer Et';
+  }
+  function utKapat() { el('utModal').classList.add('gizli'); document.body.style.overflow = ''; }
+  function utKaydet() {
+    var k = el('utKaynak').value, h = el('utHedef').value, a = parseInt(el('utAdet').value, 10), mus = el('utMusteri').value.trim(), m = el('utMesaj');
+    var hata = function (t) { m.textContent = t; m.className = 'mesaj hata'; };
+    if (!(a >= 1)) return hata('Adet en az 1 olmalı.');
+    if (a > musait(utKod, k)) return hata(k + ' deposunda yeterli stok yok.');
+    if (!h || h === k) return hata('Nereye seçin.');
+    if (musteriZorunlu.indexOf(h) >= 0 && !mus) return hata('Müşteri yazın.');
+    var b = el('utKaydetBtn'); b.disabled = true; b.textContent = 'Kaydediliyor…'; m.className = 'mesaj'; m.textContent = '';
+    api('POST', { pin: durum.pin, tur: 'TRANSFER', kaynak: k, hedef: h, okutan: (durum.ben && durum.ben.ad) || '', not: el('utNot').value.trim(), musteri: musteriZorunlu.indexOf(h) >= 0 ? mus : '', kimden: '', siparisMusteri: '', paletler: [],
+      satirlar: [{ kod: utKod, barkod: '', adet: a }] })
+      .then(function (j) {
+        var r = j.sonuc; stok = r.stok || stok; if (r.ayrilan) ayrilan = r.ayrilan;
+        m.textContent = 'Kaydedildi ✓ Fiş ' + r.fisNo + ' — ' + a + ' adet ' + k + ' → ' + h; m.className = 'mesaj ok';
+        b.disabled = false; utCiz();
+        panelZaman = 0; if (!el('anaPanel').classList.contains('gizli')) panelYukle(true);
+        if (typeof raporVeri !== 'undefined') raporVeri = {};
+        if (!el('raporlar').classList.contains('gizli') && typeof raporYukle === 'function') raporYukle();
+        spVeri = null; spAcikZaman = 0;
+        if (!el('siparisEkran').classList.contains('gizli')) spYukle();
+        try { ekraniKur(); } catch (e) {}
+      })
+      .catch(function (e) { b.disabled = false; utCiz(); hata('Kaydedilemedi: ' + e.message); });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('utModal').classList.contains('gizli')) utKapat(); });
+  // Ekranda ürün kodu yazan her yeri tıklanabilir yap
+  var UT_HARIC = '#utModal, #stForm, #spForm, #liste, #elleOneri, #girisEkrani, select, option, input, textarea, .spOneri, #paletKart, #paletBaski';
+  function utIsaretle(kok) {
+    if (!kok || !kok.querySelectorAll || !utYetki() || !Object.keys(urunByKey).length) return;
+    var l = kok.matches && kok.matches('b,strong,td,span,small,div') ? [kok] : [];
+    l = l.concat([].slice.call(kok.querySelectorAll('b,strong,td,span,small,div')));
+    l.forEach(function (e) {
+      if (e.classList.contains('urunLink') || e.children.length || e.closest(UT_HARIC)) return;
+      var t = (e.textContent || '').trim(); if (!t || t.length > 40) return;
+      var u = urunByKey[t]; if (!u || u.kod !== t) return;
+      e.classList.add('urunLink'); e.setAttribute('data-urun', t); e.title = 'Transfer için tıklayın';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var x = e.target.closest && e.target.closest('.urunLink'); if (!x) return;
+    e.preventDefault(); e.stopPropagation(); urunTransfer(x.getAttribute('data-urun'));
+  }, true);
+  var utBekle = null;
+  new MutationObserver(function (ms) {
+    if (utBekle) return;
+    utBekle = setTimeout(function () { utBekle = null; utIsaretle(document.body); }, 120);
+  }).observe(document.body, { childList: true, subtree: true });
+  var veriUygulaUt = veriUygula;
+  veriUygula = function () { var r = veriUygulaUt.apply(this, arguments); setTimeout(function () { utIsaretle(document.body); }, 0); return r; };
+  var yetkiUygulaUt = yetkiUygula;
+  yetkiUygula = function () { var r = yetkiUygulaUt.apply(this, arguments); if (!utYetki()) document.querySelectorAll('.urunLink').forEach(function (x) { x.classList.remove('urunLink'); x.removeAttribute('data-urun'); }); else utIsaretle(document.body); return r; };
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -3975,7 +4098,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261203100640';
+  var UYG_SURUM = '20261203103928';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
