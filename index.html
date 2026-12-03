@@ -535,6 +535,27 @@
   @media (max-width: 600px) { .stTablo th:nth-child(2), .stTablo tr:not(.uyar) td:nth-child(2) { display: none; } .stTablo input { width: 54px; padding: 6px; } .stTablo td:first-child b { word-break: break-all; } .stSil { padding: 4px; } }
   .stTablo input.stNotG { width: 100%; min-width: 110px; text-align: left; font-size: 14px; }
   .spHizali { table-layout: fixed; min-width: 720px; } .spHizali td { overflow-wrap: anywhere; } .spHizali td.spNot { white-space: normal; }
+
+  .depoKart { padding: 14px; margin-top: 12px; }
+  @media (min-width: 1024px) { .depoKart { margin-top: 0; margin-bottom: 14px; } }
+  .depoKart .sonBaslik { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dpTop { font-size: 13px; color: var(--soluk); }
+  .dpSatir { display: block; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 9px 2px; border-bottom: 1px solid #eef1f7; cursor: pointer; }
+  .dpSatir:hover { background: #f6f8fc; }
+  .dpSatir .dpUst { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
+  .dpSatir .dpUst span { font-weight: 600; } .dpSatir .dpUst small { color: var(--soluk); font-weight: 400; font-size: 12px; }
+  .dpSatir .dpUst b { font-size: 17px; }
+  .dpCubuk { height: 6px; border-radius: 3px; background: #e7ecf6; margin-top: 5px; overflow: hidden; } .dpCubuk i { display: block; height: 6px; background: #1f55d6; border-radius: 3px; }
+  .dpSatir.ikincil .dpUst span { color: #7a5200; } .dpSatir.ikincil .dpCubuk i { background: #d9a400; }
+  .dpSatir.acik { background: #f2f6ff; }
+  .dpDetay { padding: 4px 4px 10px 10px; border-bottom: 1px solid #eef1f7; background: #f8faff; font-size: 13px; max-height: 300px; overflow-y: auto; }
+  .dpDetay div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed #e3e8f2; }
+  .dpDetay div small { color: var(--soluk); display: block; }
+  .dpIpucu { font-size: 12px; color: var(--soluk); margin-top: 6px; }
+  @media (min-width: 1024px) {
+    #anaPanel > .anaSol { grid-column: 1; grid-row: 3; } #anaPanel > .anaSag { grid-column: 2; grid-row: 3; }
+    #anaPanel > .anaSol .istKart { margin-top: 0; }
+  }
 </style>
 </head>
 <body>
@@ -609,6 +630,10 @@
       <div class="istGrafik" id="istGrafik"><div class="bos">Yükleniyor…</div></div>
       <div class="istLejant"><span><i style="background:#1e8e3e"></i>Giriş (montaj)</span><span><i style="background:#d32f2f"></i>Çıkış</span><span class="istIpucu">Bir sütuna ya da kutuya dokunun: o dönemin ürün dökümü açılır</span></div>
       <div id="istDetay"></div>
+    </div>
+    <div class="kart depoKart" id="pDepo">
+      <div class="sonBaslik"><b>Depolardaki stok</b><span id="pDepoTop" class="dpTop"></span></div>
+      <div id="pDepoListe"><div class="bos">Yükleniyor…</div></div>
     </div>
     <div class="kart sonIslem" id="pSon">
       <div class="sonBaslik"><b>Son işlemler</b><button onclick="panelRapor('hareket')">Tümü <svg class="ikon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
@@ -3166,7 +3191,7 @@
   };
   var ekraniKurPl = ekraniKur;
   ekraniKur = function () {
-    if (!durum.liste.length) { durum.paletler = []; }
+    if (!durum.liste.length) { durum.paletler = []; durum.paletAdet = {}; }
     var pm = durum.mod === 'PALET';
     if (pm) el('kaynak').dataset.l = '';   // depo listesi mod değişince yeniden kurulsun
     ekraniKurPl.apply(this, arguments);
@@ -3275,7 +3300,7 @@
         var sat = durum.liste.filter(function (s) { return s.kod === k.kod; })[0];
         if (sat) sat.adet += k.adet; else durum.liste.unshift({ kod: k.kod, ad: k.ad, barkod: '', adet: k.adet });
       });
-      durum.paletler.push(no);
+      durum.paletler.push(no); durum.paletAdet = durum.paletAdet || {}; p.kalemler.forEach(function (k) { durum.paletAdet[k.kod] = (durum.paletAdet[k.kod] || 0) + k.adet; });
       if (!durum.siparisMusteri) { var e = Object.keys(siparisAcik || {}).filter(function (m) { return m.toLocaleUpperCase('tr') === p.musteri.toLocaleUpperCase('tr'); })[0]; if (e) durum.siparisMusteri = e; }
       if (!(durum.not || '').trim()) durum.not = 'Palet ' + durum.paletler.join(', ') + ' · ' + p.musteri;
       sinyal(true); cerceveRenk('okundu');
@@ -3707,6 +3732,104 @@
   var spOtomatikSt = spOtomatik;
   spOtomatik = function () { if (!el('stForm').classList.contains('gizli')) return; return spOtomatikSt.apply(this, arguments); };
 </script>
+
+<script>
+  /* ===== Ana sayfa yerleşimi + Depolardaki Stok ===== */
+  (function () {
+    var p = el('anaPanel'), sol = document.createElement('div'), sag = document.createElement('div');
+    sol.className = 'anaSol'; sag.className = 'anaSag';
+    p.insertBefore(sol, p.querySelector('.kutular')); p.insertBefore(sag, sol.nextSibling);
+    sol.appendChild(p.querySelector('.kutular')); sol.appendChild(el('pIst'));
+    sag.appendChild(el('pDepo')); sag.appendChild(el('pSon'));
+  })();
+  var dpAcik = '';
+  var DP_AD = { 'DAĞITILMAMIŞ': 'SAYIM DEPO', 'TESLİM BEKLİYOR': 'Teslim Bekliyor', 'PALETTE': 'Palette' };
+  function dpGruplar() {
+    var st = (panelVeri && panelVeri.stok) || {}, yerler = st.yerler || [], top = {}, urun = {};
+    (st.satirlar || []).forEach(function (x) { (x.yer || []).forEach(function (a, i) { a = Number(a) || 0; if (!a) return; var y = yerler[i]; top[y] = (top[y] || 0) + a; (urun[y] = urun[y] || []).push({ kod: x.kod, ad: x.ad, adet: a }); }); });
+    var ana = ['DAĞITILMAMIŞ'].concat(yerler.filter(function (y) { return ['DAĞITILMAMIŞ', 'TESLİM BEKLİYOR', 'PALETTE', 'İADE', 'ARIZALI', 'AYRILMIŞ'].indexOf(y) < 0; }));
+    var g = ana.map(function (y) { return { ad: y, yerler: [y], adet: top[y] || 0 }; });
+    g.push({ ad: 'İADE · ARIZALI · AYRILMIŞ', yerler: ['İADE', 'ARIZALI', 'AYRILMIŞ'], adet: (top['İADE'] || 0) + (top['ARIZALI'] || 0) + (top['AYRILMIŞ'] || 0), ikincil: true });
+    g.push({ ad: 'TESLİM BEKLİYOR', yerler: ['TESLİM BEKLİYOR'], adet: top['TESLİM BEKLİYOR'] || 0, ikincil: true, not: 'depoya henüz alınmadı' });
+    g.push({ ad: 'PALETTE', yerler: ['PALETTE'], adet: top['PALETTE'] || 0, ikincil: true, not: 'depo stoğunun içinde' });
+    return { g: g, urun: urun };
+  }
+  function dpCiz() {
+    if (!panelVeri || !panelVeri.stok) return;
+    var d = dpGruplar(), enCok = 1, top = 0;
+    (panelVeri.stok.satirlar || []).forEach(function (x) { top += Number(x.toplam) || 0; });
+    d.g.forEach(function (x) { if (!x.ikincil) enCok = Math.max(enCok, x.adet); });
+    el('pDepoTop').textContent = 'Toplam ' + sayiYaz(top) + ' ADET';
+    el('pDepoListe').innerHTML = d.g.filter(function (x) { return x.adet || !x.ikincil; }).map(function (x) {
+      var ad = DP_AD[x.ad] || x.ad, acik = dpAcik === x.ad, alt = x.ad === 'DAĞITILMAMIŞ' ? ' <small>(dağıtılmamış)</small>' : x.not ? ' <small>(' + x.not + ')</small>' : '';
+      var h = '<button class="dpSatir' + (x.ikincil ? ' ikincil' : '') + (acik ? ' acik' : '') + '" onclick="dpSec(\'' + kacir(x.ad) + '\')"><div class="dpUst"><span>' + kacir(ad) + alt + '</span><b>' + sayiYaz(x.adet) + '</b></div>' +
+        (x.ikincil ? '' : '<div class="dpCubuk"><i style="width:' + Math.round(x.adet / enCok * 100) + '%"></i></div>') + '</button>';
+      if (acik) {
+        var l = []; x.yerler.forEach(function (y) { (d.urun[y] || []).forEach(function (u) { l.push({ kod: u.kod, ad: u.ad, adet: u.adet, yer: x.yerler.length > 1 ? y : '' }); }); });
+        l.sort(function (a, b) { return b.adet - a.adet || a.kod.localeCompare(b.kod, 'tr'); });
+        h += '<div class="dpDetay">' + (l.length ? l.map(function (u) { return '<div><span><b>' + kacir(u.kod) + '</b><small>' + kacir(u.ad) + (u.yer ? ' · ' + kacir(u.yer) : '') + '</small></span><b>' + sayiYaz(u.adet) + '</b></div>'; }).join('') : '<div>Ürün yok.</div>') + '</div>';
+      }
+      return h;
+    }).join('') + '<div class="dpIpucu">Depoya tıklayınca içindeki ürünler açılır.</div>';
+  }
+  function dpSec(ad) { dpAcik = dpAcik === ad ? '' : ad; dpCiz(); }
+  var panelCizDp = panelCiz;
+  panelCiz = function () { panelCizDp.apply(this, arguments); try { dpCiz(); } catch (e) { console.log(e); } };
+  if (panelVeri) dpCiz();
+</script>
+
+<script>
+  /* ===== Çıkış: siparişe uymayan okutma engeli ===== */
+  function ceSiparis() { return durum.mod === 'ÇIKIŞ' && durum.siparisMusteri ? (siparisAcik || {})[durum.siparisMusteri] || null : null; }
+  function ceBenzer(kod, a) {   // siparişteki en benzer kod (aynı konumda aynı karakter sayısı)
+    var en = '', p = -1;
+    Object.keys(a).forEach(function (k) { var n = 0; for (var i = 0; i < Math.min(k.length, kod.length); i++) if (k[i] === kod[i]) n++; if (n > p) { p = n; en = k; } });
+    return en;
+  }
+  function ceEngel(metin) { sinyal(false); cerceveRenk('hata'); mesaj(metin, 'hata'); }
+  function ceKontrol(kod, adet) {   // null = uygun; aksi halde hata metni
+    var a = ceSiparis(); if (!a) return null;
+    var m = durum.siparisMusteri, pl = (durum.paletler || []).length ? ((durum.paletAdet || {})[kod] || 0) : 0;
+    if (pl && adet <= (a[kod] || 0) + pl) return null;
+    if (!a.hasOwnProperty(kod)) { var b = ceBenzer(kod, a); return '⛔ Okutulmadı: ' + kod + ' — ' + m + ' siparişinde bu ürün yok.' + (b ? ' Siparişteki benzer ürün: ' + b + '. Doğru koliyi okutun.' : ''); }
+    if (adet > a[kod] + pl) return '⛔ ' + kod + ': siparişte kalan ' + a[kod] + (pl ? ' (+ paletten ' + pl + ')' : '') + ', okutulan ' + adet + ' olurdu — fazlası okutulamaz.';
+    return null;
+  }
+  var okunduCe = okundu;
+  okundu = function (kodMetni, secilen) {
+    var a = ceSiparis();
+    if (!a || secimAcik()) return okunduCe.apply(this, arguments);
+    var u = secilen;
+    if (!u) {
+      var cok = bulHepsi(kodMetni);
+      if (cok.length > 1) { var f = cok.filter(function (x) { return a.hasOwnProperty(x.kod); }); if (f.length === 1) u = f[0]; else return okunduCe.apply(this, arguments); }
+      else u = bul(kodMetni);
+    }
+    if (!u) return okunduCe.apply(this, arguments);
+    var sat = durum.liste.filter(function (x) { return x.kod === u.kod; })[0], h = ceKontrol(u.kod, (sat ? sat.adet : 0) + 1);
+    if (h) { ceEngel(h); return false; }
+    return okunduCe.call(this, kodMetni, u);
+  };
+  var adetDegisCe = adetDegis;
+  adetDegis = function (i, v) {
+    var x = durum.liste[i], n = parseInt(v, 10), h = x && n > 0 ? ceKontrol(x.kod, n) : null;
+    if (h) { ceEngel(h); listeyiCiz(); return; }
+    return adetDegisCe.apply(this, arguments);
+  };
+  var kaydetCe = kaydet;
+  kaydet = function () {
+    if (ceSiparis()) {
+      for (var i = 0; i < durum.liste.length; i++) { var h = ceKontrol(durum.liste[i].kod, durum.liste[i].adet); if (h) { ceEngel(h + ' Listeden çıkarın ya da adedi düzeltin.'); return; } }
+    }
+    return kaydetCe.apply(this, arguments);
+  };
+  // Müşteri sonradan seçilirse listedeki uymayan satırlar hemen uyarılır
+  el('spCikisSec').addEventListener('change', function () {
+    if (!ceSiparis()) return;
+    var k = durum.liste.map(function (x) { return ceKontrol(x.kod, x.adet); }).filter(Boolean);
+    if (k.length) ceEngel(k[0] + (k.length > 1 ? ' (+' + (k.length - 1) + ' satır daha)' : '') + ' Kaydetmeden önce düzeltin.');
+  });
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -3752,7 +3875,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261202180756';
+  var UYG_SURUM = '20261203095201';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
