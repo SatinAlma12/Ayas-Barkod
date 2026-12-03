@@ -582,6 +582,10 @@
   #utModal label { display: block; font-size: 13px; color: #4a5568; margin: 8px 0 4px; }
   #utModal select, #utModal input { width: 100%; box-sizing: border-box; }
   #utModal .fmDug .btn { flex: 1; }
+
+  #pOzet .ozet { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+  #pOzet .ozet:hover { box-shadow: 0 6px 18px rgba(20, 40, 90, .12); transform: translateY(-1px); }
+  .okFis { color: #1f55d6; cursor: pointer; text-decoration: underline dotted; margin-right: 6px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -690,6 +694,13 @@
       <div id="utUyari" class="fmNot gizli"></div>
       <div class="fmDug"><button class="btn" id="utKaydetBtn" onclick="utKaydet()">Transfer Et</button><button class="btn ikincil" onclick="utKapat()">Vazgeç</button></div>
       <div id="utMesaj" class="mesaj"></div>
+    </div>
+  </div>
+
+  <div id="okModal" class="fmArka gizli" onclick="if(event.target===this)okKapat()">
+    <div class="fmKutu" role="dialog" aria-modal="true">
+      <div class="fmUst"><div><div class="fmBaslik" id="okBaslik"></div><div class="fmAlt" id="okAlt"></div></div><button class="fmX" onclick="okKapat()" aria-label="Kapat">×</button></div>
+      <div id="okIc"></div>
     </div>
   </div>
   <!-- SERVİS KAYITLARI -->
@@ -2720,14 +2731,14 @@
     if (!v.gelen.length) return h + '<div class="bos">Henüz teslim alınmış giriş yok.</div>';
     return h + v.gelen.map(function (f) {
       var yeni = gor.indexOf(f.fis) < 0;
-      return '<div class="bkFis' + (yeni ? ' yeni' : '') + '"><div class="ust"><b>' + esc(f.fis) + ' → ' + esc(f.hedef) + '</b>' +
+      return '<div class="bkFis bkGelen' + (yeni ? ' yeni' : '') + '"><div class="ust"><b>' + esc(f.fis) + ' → ' + esc(f.hedef) + '</b>' +
         (yeni ? '<span class="bkCip ok">Yeni</span>' : '') + '</div>' +
         (f.tip === 'transfer'
           ? '<div class="alt">Transfer: ' + esc(f.kaynak) + ' → ' + esc(f.hedef) + ' · ' + esc(f.tarih) + ' · ' + esc(f.okutan) + ' · ' + f.kalemler.length + ' çeşit, ' + f.adet + ' adet</div>' +
             (f.not ? '<div class="alt">Not: ' + esc(f.not) + '</div>' : '')
           : '<div class="alt">Teslim alındı: ' + esc(f.teslim.tarih) + ' · ' + esc(f.teslim.alan) + ' · ' + f.kalemler.length + ' çeşit, ' + f.adet + ' adet</div>' +
             (f.teslim.not ? '<div class="alt">Not: ' + esc(f.teslim.not) + '</div>' : '')) +
-        '<ul>' + f.kalemler.map(function (k) { return '<li><span>' + esc(k.kod) + ' <small style="color:#5b6475">' + esc(k.ad) + '</small></span><b>× ' + k.adet + '</b></li>'; }).join('') + '</ul></div>';
+        '<ul>' + f.kalemler.map(function (k) { return '<li><span><b>' + esc(k.kod) + '</b> <small style="color:#5b6475">' + esc(k.ad) + '</small></span><b>× ' + k.adet + '</b></li>'; }).join('') + '</ul></div>';
     }).join('');
   }
   // Bildirimden servis kaydını doğrudan aç
@@ -2752,7 +2763,7 @@
       h += v.bekleyen.length ? v.bekleyen.map(function (f) {
         return '<div class="bkFis"><div class="ust"><b>' + esc(f.fis) + '</b><span class="bkCip bek">Bekliyor</span></div>' +
           '<div class="alt">' + esc(f.tarih) + ' · ' + esc(f.okutan) + ' → <b>' + esc(f.hedef) + '</b> · ' + f.kalemler.length + ' çeşit, ' + f.adet + ' adet</div>' +
-          '<ul>' + f.kalemler.map(function (k) { return '<li><span>' + esc(k.kod) + ' <small style="color:#5b6475">' + esc(k.ad) + '</small></span><b>× ' + k.adet + '</b></li>'; }).join('') + '</ul>' +
+          '<ul>' + f.kalemler.map(function (k) { return '<li><span><b>' + esc(k.kod) + '</b> <small style="color:#5b6475">' + esc(k.ad) + '</small></span><b>× ' + k.adet + '</b></li>'; }).join('') + '</ul>' +
           '<input type="text" id="bkNot_' + esc(f.fis) + '" placeholder="Not (isteğe bağlı, ör. 1 koli ezik)">' +
           '<button class="btn" onclick="teslimAl(\'' + esc(f.fis) + '\', this)">Teslim aldım</button></div>';
       }).join('') : '<div class="bos">Bekleyen giriş yok.</div>';
@@ -4027,16 +4038,17 @@
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('utModal').classList.contains('gizli')) utKapat(); });
   // Ekranda ürün kodu yazan her yeri tıklanabilir yap
-  var UT_HARIC = '#utModal, #stForm, #spForm, #liste, #elleOneri, #girisEkrani, select, option, input, textarea, .spOneri, #paletKart, #paletBaski';
-  function utIsaretle(kok) {
-    if (!kok || !kok.querySelectorAll || !utYetki() || !Object.keys(urunByKey).length) return;
-    var l = kok.matches && kok.matches('b,strong,td,span,small,div') ? [kok] : [];
-    l = l.concat([].slice.call(kok.querySelectorAll('b,strong,td,span,small,div')));
-    l.forEach(function (e) {
-      if (e.classList.contains('urunLink') || e.children.length || e.closest(UT_HARIC)) return;
-      var t = (e.textContent || '').trim(); if (!t || t.length > 40) return;
-      var u = urunByKey[t]; if (!u || u.kod !== t) return;
-      e.classList.add('urunLink'); e.setAttribute('data-urun', t); e.title = 'Transfer için tıklayın';
+  // Yalnız: Ana Sayfa → Giriş / Çıkış Özeti, Depolardaki Stok ve zildeki teslim alınmış / gelen fişler
+  var UT_IZINLI = '#pIst, #pDepo, #bkIcerik .bkGelen';
+  function utIsaretle() {
+    if (!utYetki() || !Object.keys(urunByKey).length) return;
+    document.querySelectorAll(UT_IZINLI).forEach(function (kok) {
+      kok.querySelectorAll('b,strong,td,span,small,div').forEach(function (e) {
+        if (e.classList.contains('urunLink') || e.children.length) return;
+        var t = (e.textContent || '').trim(); if (!t || t.length > 40) return;
+        var u = urunByKey[t]; if (!u || u.kod !== t) return;
+        e.classList.add('urunLink'); e.setAttribute('data-urun', t); e.title = 'Transfer için tıklayın';
+      });
     });
   }
   document.addEventListener('click', function (e) {
@@ -4046,12 +4058,50 @@
   var utBekle = null;
   new MutationObserver(function (ms) {
     if (utBekle) return;
-    utBekle = setTimeout(function () { utBekle = null; utIsaretle(document.body); }, 120);
+    utBekle = setTimeout(function () { utBekle = null; utIsaretle(); }, 120);
   }).observe(document.body, { childList: true, subtree: true });
   var veriUygulaUt = veriUygula;
-  veriUygula = function () { var r = veriUygulaUt.apply(this, arguments); setTimeout(function () { utIsaretle(document.body); }, 0); return r; };
+  veriUygula = function () { var r = veriUygulaUt.apply(this, arguments); setTimeout(function () { utIsaretle(); }, 0); return r; };
   var yetkiUygulaUt = yetkiUygula;
-  yetkiUygula = function () { var r = yetkiUygulaUt.apply(this, arguments); if (!utYetki()) document.querySelectorAll('.urunLink').forEach(function (x) { x.classList.remove('urunLink'); x.removeAttribute('data-urun'); }); else utIsaretle(document.body); return r; };
+  yetkiUygula = function () { var r = yetkiUygulaUt.apply(this, arguments); if (!utYetki()) document.querySelectorAll('.urunLink').forEach(function (x) { x.classList.remove('urunLink'); x.removeAttribute('data-urun'); }); else utIsaretle(); return r; };
+</script>
+
+<script>
+  /* ===== Ana sayfa üst kartları ===== */
+  function okKapat() { el('okModal').classList.add('gizli'); document.body.style.overflow = ''; }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('okModal').classList.contains('gizli')) okKapat(); });
+  function okAc(tur) {
+    if (tur === 'STOK') { panelRapor('stok'); return; }
+    if (!panelVeri) return;
+    var bugun = panelVeri.bugun, g = {}, top = 0, adlar = { 'GİRİŞ': 'Bugün Depo Girişi', 'ÇIKIŞ': 'Bugün Depo Çıkışı', 'SAYIM': 'Bugün Sayılan' };
+    if (tur === 'SAYIM') {
+      ((panelVeri.sayim || {}).satirlar || []).forEach(function (x) {
+        if (String(x.not || '').indexOf('AÇILIŞ SAYIMI') === 0) return;
+        var a = g[x.kod] = g[x.kod] || { kod: x.kod, ad: x.ad, adet: 0, fis: [], ek: {} };
+        a.adet += Number(x.sayilan) || 0; top += Number(x.sayilan) || 0; if (a.fis.indexOf(x.fis) < 0) a.fis.push(x.fis); a.ek[x.yer] = 1;
+      });
+    } else {
+      ((panelVeri.hareket || {}).satirlar || []).forEach(function (x) {
+        if (x.gun !== bugun || x.tur !== tur || x.not === 'AÇILIŞ SAYIMI') return;
+        var a = g[x.kod] = g[x.kod] || { kod: x.kod, ad: x.ad, adet: 0, fis: [], ek: {} };
+        a.adet += Number(x.adet) || 0; top += Number(x.adet) || 0; if (a.fis.indexOf(x.fis) < 0) a.fis.push(x.fis);
+        a.ek[tur === 'GİRİŞ' ? x.hedef : (x.kaynak + (x.musteri ? ' → ' + x.musteri : ''))] = 1;
+      });
+    }
+    var l = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.adet - a.adet || a.kod.localeCompare(b.kod, 'tr'); });
+    el('okBaslik').textContent = adlar[tur] + ' · ' + sayiYaz(top) + ' ADET';
+    el('okAlt').textContent = bugun.split('-').reverse().join('.') + ' · ' + l.length + ' ürün';
+    el('okIc').innerHTML = l.length ? '<div class="fmSatir" style="color:#6b7488;font-size:12px"><span>Ürün · ' + (tur === 'GİRİŞ' ? 'Girdiği depo' : tur === 'ÇIKIŞ' ? 'Çıktığı depo' : 'Sayılan yer') + ' · Fiş</span><span>Adet</span></div>' +
+      l.map(function (a) {
+        return '<div class="fmSatir"><span><b>' + esc(a.kod) + '</b><small>' + esc(a.ad) + '</small><small>' + esc(Object.keys(a.ek).filter(Boolean).join(', ')) + ' · ' +
+          a.fis.map(function (f) { return tur === 'SAYIM' ? esc(f) : '<span class="okFis" onclick="okKapat();fisAc(\'' + esc(f) + '\')">' + esc(f) + '</span>'; }).join('') + '</small></span><b class="adet">' + sayiYaz(a.adet) + '</b></div>';
+      }).join('') : '<div class="bos">Bugün kayıt yok.</div>';
+    el('okModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+  }
+  (function () {
+    var kart = document.querySelectorAll('#pOzet .ozet'), tur = ['STOK', 'GİRİŞ', 'ÇIKIŞ', 'SAYIM'];
+    for (var i = 0; i < kart.length && i < 4; i++) (function (t, k) { k.setAttribute('role', 'button'); k.title = t === 'STOK' ? 'Stok raporunu aç' : 'Bugünün dökümünü gör'; k.addEventListener('click', function () { okAc(t); }); })(tur[i], kart[i]);
+  })();
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -4098,7 +4148,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261203103928';
+  var UYG_SURUM = '20261203105522';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
