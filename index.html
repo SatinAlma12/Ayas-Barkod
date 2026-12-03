@@ -741,7 +741,7 @@
       <div id="svTutanakKutu" class="gizli"><label>Kargo tutanağı alındı mı?</label><div class="seg kirmizi" id="svTutanak" data-secenek="ALINDI|ALINMADI"></div></div>
       <label>Ürünler (barkod okutun)</label>
       <div class="satir">
-        <div><input type="text" id="svUrunGir" placeholder="Barkod / stok kodu" autocomplete="off" onkeydown="if(event.key==='Enter')svUrunEkleElle()"></div>
+        <div class="spAc"><input type="text" id="svUrunGir" placeholder="Barkod, stok kodu ya da ürün adı" autocomplete="off" onkeydown="if(event.key==='Enter'&&!(document.querySelector('#svUrunOneri .aktif')&&!el('svUrunOneri').classList.contains('gizli')))svUrunEkleElle()"><div id="svUrunOneri" class="spOneri gizli"></div></div>
         <button class="btn dar" onclick="svUrunEkleElle()">Ekle</button>
         <button class="btn dar ikincil" onclick="kameraAc('svUrun')" aria-label="Kamerayla okut"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
       </div>
@@ -4103,6 +4103,15 @@
     for (var i = 0; i < kart.length && i < 4; i++) (function (t, k) { k.setAttribute('role', 'button'); k.title = t === 'STOK' ? 'Stok raporunu aç' : 'Bugünün dökümünü gör'; k.addEventListener('click', function () { okAc(t); }); })(tur[i], kart[i]);
   })();
 </script>
+
+<script>
+  /* ===== Servis (arıza / iade) ürün ekle: açılır ürün listesi ===== */
+  spOneriKur('svUrunGir', 'svUrunOneri', function () { return (spUrunler || []).map(function (u) { return { b: u.kod, k: u.ad }; }); }, function (x) {
+    if (!x) return;
+    var u = spUrunBul(x.b); svUrunEkle(x.b, u || undefined); el('svUrunGir').value = '';
+    setTimeout(function () { el('svUrunGir').focus(); }, 0);
+  });
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -4148,7 +4157,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261203105522';
+  var UYG_SURUM = '20261203135120';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
