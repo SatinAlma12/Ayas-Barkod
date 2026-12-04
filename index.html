@@ -3286,7 +3286,7 @@
   }
   function istDonemler() {
     var bugun = new Date(), l = [], i, b, e;
-    if (istDonem === 'gun') for (i = 13; i >= 0; i--) {
+    if (istDonem === 'gun') for (i = 6; i >= 0; i--) {
       b = istEkle(bugun, -i); var k = ymd(b);
       l.push({ bas: k, bit: k, et: b.toLocaleDateString('tr-TR', { weekday: 'short' }) + '<br>' + ('0' + b.getDate()).slice(-2) + '.' + ('0' + (b.getMonth() + 1)).slice(-2), ad: i === 0 ? 'Bugün' : i === 1 ? 'Dün' : istTr(k) });
     }
@@ -4621,7 +4621,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204151754';
+  var UYG_SURUM = '20261204172159';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
