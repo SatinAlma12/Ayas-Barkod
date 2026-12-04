@@ -647,6 +647,11 @@
   .etDuzen label { display: block; font-size: 13px; color: #4a5568; margin: 6px 0 4px; }
   .etDuzen .spAc { position: relative; }
   .etDuzenDug { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .etDuzenDug .btn { width: auto; margin: 0; flex: 1; }
+
+  .spToplam { margin: 10px 0 12px; } .spToplam:empty { display: none; }
+  .spTopSatir { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; background: #1f3f8f; color: #fff; border-radius: 12px; padding: 12px 16px; }
+  .spTopSatir span { font-size: 15px; font-weight: 600; } .spTopSatir span small { font-weight: 400; color: #c9d6f5; }
+  .spTopSatir b { font-size: 24px; font-weight: 800; } .spTopSatir em { font-style: normal; font-size: 13px; color: #c9d6f5; margin-left: auto; }
 </style>
 </head>
 <body>
@@ -898,6 +903,7 @@
     </div>
     <label class="spSecim"><input type="checkbox" id="spSorun" onchange="spCiz()"> Sadece ayrılanı stoktan fazla olan ürünler</label>
     <div id="spOzet"></div>
+    <div id="spToplam" class="spToplam"></div>
     <div id="spListe"><div class="bos">Yükleniyor…</div></div>
     <details id="ihMusteriKutu" class="ihMusteri gizli"><summary>Müşteri – Ülke Eşleştirme</summary>
       <div style="font-size:12px;color:#6b7488;margin:6px 0 8px">Ülke verilen müşterinin siparişleri İhracat bölümüne, ülkesi boş olanınki Siparişler bölümüne düşer.</div>
@@ -4541,6 +4547,34 @@
   cikisYap = function (m) { el('eticEkran').classList.add('gizli'); etVeri = null; return cikisYapEt(m); };
   navGuncelle();
 </script>
+
+<script>
+  /* ===== Siparişler: genel toplam (ekrandaki filtreye göre) ===== */
+  function spToplamCiz() {
+    var kutu = el('spToplam'); if (!kutu) return;
+    if (!spVeri || !spVeri.satirlar.length) { kutu.innerHTML = ''; return; }
+    var sorun = el('spSorun').checked, kapaliMod = el('spDurumSec').value === 'kapali';
+    var t = { satir: 0, acik: 0, adet: 0, kalan: 0, ayrilan: 0, sevk: 0, stok: 0, eksik: 0, urun: 0, eksikUrun: 0 }, mus = {};
+    spGruplar().forEach(function (g) {
+      if (sorun && !(g.serbest < 0)) return;
+      var l = g.satirlar.filter(function (x) { return spUyar(g, x); });
+      if (!l.length) return;
+      t.urun++; t.stok += g.stok; if (!kapaliMod && g.eksik > 0) { t.eksik += g.eksik; t.eksikUrun++; }
+      l.forEach(function (x) {
+        t.satir++; mus[x.musteri] = 1; t.adet += x.adet; t.sevk += x.sevk;
+        if (x.durum === 'AÇIK') { t.acik++; t.kalan += Math.max(0, x.adet - x.sevk); t.ayrilan += x.ayrilan; }
+      });
+    });
+    var filtreli = sorun || ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].some(function (i) { return el(i).value; });
+    var musSay = Object.keys(mus).length, depo = spMod === 'ihracat' ? 'İHRACAT' : 'BAYİ';
+    var tk = function (c, b, v, alt) { return '<div class="spTk ' + (c || '') + '"><span>' + b + '</span><b>' + v + '</b><small>' + alt + '</small></div>'; };
+    if (!t.satir) { kutu.innerHTML = ''; return; }
+    kutu.innerHTML = '<div class="spTopSatir"><span>' + (kapaliMod ? 'Toplam kapalı sipariş adedi' : 'Toplam sipariş adedi') + (filtreli ? ' <small>(filtreye göre)</small>' : '') + '</span><b>' + spSayi(kapaliMod ? t.adet : t.kalan) + ' adet</b>' +
+      '<em>' + spSayi(kapaliMod ? t.satir : t.acik) + ' sipariş · ' + spSayi(musSay) + ' müşteri · ' + spSayi(t.urun) + ' ürün</em></div>';
+  }
+  var spCizToplam_ = spCiz;
+  spCiz = function () { var r = spCizToplam_.apply(this, arguments); try { spToplamCiz(); } catch (e) {} return r; };
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -4586,7 +4620,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204122621';
+  var UYG_SURUM = '20261204150737';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
