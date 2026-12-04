@@ -964,7 +964,7 @@
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
-      <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option></select>
+      <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option><option value="sayilmayan">Sayılmayan Ürünler</option></select><select id="syYer" class="gizli" onchange="raporCiz()"></select>
       <select id="hrDepo" class="gizli" onchange="raporCiz()"><option value="">Tüm Depolar</option></select><select id="raporTur" class="gizli" onchange="raporCiz()"><option value="">Tümü</option><option>GİRİŞ</option><option>TRANSFER</option><option>ÇIKIŞ</option><option>SAYIM</option></select>
     </div>
     <div id="stokFiltre">
@@ -2067,7 +2067,7 @@
         var yi3 = el('yerFiltre').value, df3 = el('durumFiltre').value;
         dosya = (df3 === 'uretim' ? 'Uretim_Listesi_' : 'Stok_') + (yi3 === '' ? '' : r.yerler[+yi3].replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü-]/g, '') + '_') + ymd(new Date());
       } else if (raporTuru === 'hareket') { xlsHareket(wb, liste); dosya = 'Hareketler_' + aralikAdi(); }
-      else { xlsSayim(wb, liste); dosya = 'Sayimlar_' + aralikAdi(); }
+      else { xlsSayim(wb, liste, r); dosya = (el('sayimGorunum').value === 'sayilmayan' ? 'Sayilmayanlar_' : 'Sayimlar_') + aralikAdi(); }
       XLSX.writeFile(wb, dosya + '.xlsx');
       raporCiz();
     }).catch(function (e) { el('raporBilgi').textContent = 'Excel oluşturulamadı: ' + e.message; });
@@ -2107,7 +2107,7 @@
       xlsHareket(wb, ha.satirlar);
       xlsAyrilan(wb, ay.satirlar);
       xlsIade(wb, ia, ia.satirlar, '', '');
-      xlsSayim(wb, sa.satirlar);
+      xlsSayim(wb, sa.satirlar, sa);
       svExcelSayfasi(wb, v[6]);
       XLSX.writeFile(wb, 'Ayas_Depo_Tum_Raporlar_' + aralikAdi() + '.xlsx');
       raporCiz();
@@ -4576,6 +4576,57 @@
   var spCizToplam_ = spCiz;
   spCiz = function () { var r = spCizToplam_.apply(this, arguments); try { spToplamCiz(); } catch (e) {} return r; };
 </script>
+
+<script>
+  /* ===== Sayım raporu: sayılmayan ürünler ===== */
+  function syYerDoldur(r) {
+    var s = el('syYer'), sec = s.value, yer = {};
+    (r.sayilmayan || []).forEach(function (x) { yer[x.yer] = 1; }); (r.sayimYerleri || []).forEach(function (y) { yer[y] = 1; });
+    s.innerHTML = '<option value="">Sayım yapılan depolar</option><option value="*">Tüm depolar</option>' + Object.keys(yer).sort().map(function (y) { return '<option>' + esc(y) + '</option>'; }).join('');
+    s.value = Array.prototype.some.call(s.options, function (o) { return o.value === sec; }) ? sec : '';
+  }
+  function syListe(r, yerSec, ara) {
+    var syl = r.sayimYerleri || [];
+    return (r.sayilmayan || []).filter(function (x) {
+      if (yerSec === '' ? (syl.length && syl.indexOf(x.yer) < 0) : (yerSec !== '*' && x.yer !== yerSec)) return false;
+      return icerir(ara || '', [x.kod, x.ad, x.yer]);
+    });
+  }
+  var raporCizSy = raporCiz;
+  raporCiz = function () {
+    var sy = raporTuru === 'sayim' && el('sayimGorunum').value === 'sayilmayan';
+    el('syYer').classList.toggle('gizli', !sy);
+    var r = raporVeri.sayim;
+    if (!sy || !r) return raporCizSy.apply(this, arguments);
+    if (!r.sayilmayan) { el('raporBilgi').textContent = 'Sunucu güncel değil: Code.gs yeni sürümle dağıtılmalı.'; el('raporListe').innerHTML = ''; return; }
+    syYerDoldur(r); el('fisSilBtn').classList.add('gizli');
+    var yerSec = el('syYer').value, l = syListe(r, yerSec, el('raporAra').value.trim().toLocaleUpperCase('tr')), html = '', top = 0;
+    l.forEach(function (x) { top += x.sistem; });
+    l.forEach(function (x, i) {
+      if (i === 0 || l[i - 1].yer !== x.yer) {
+        var n = 0, a = 0; l.forEach(function (y) { if (y.yer === x.yer) { n++; a += y.sistem; } });
+        html += '<div class="grupBaslik"><span>' + esc(x.yer) + '</span><span>' + n + ' ürün sayılmadı · ' + a + ' adet</span></div>';
+      }
+      html += '<div class="rsatir"><div class="ust"><span><b>' + esc(x.kod) + '</b></span><span>Sistem <b>' + x.sistem + '</b></span></div><div class="alt">' + esc(x.ad) +
+        (x.baskaYerde ? ' · <span style="color:#a37b00">başka depoda sayıldı</span>' : '') + '</div></div>';
+    });
+    var syl = r.sayimYerleri || [];
+    el('raporBilgi').innerHTML = '<b style="color:#a8221a">' + l.length + ' ürün sayılmadı</b> · sistemde ' + top + ' adet · ' + esc(tarihMetni()) +
+      (yerSec === '' ? (syl.length ? ' · Sayım yapılan: ' + syl.map(esc).join(', ') : ' · Bu dönemde sayım yok, tüm depolar gösteriliyor') : '') +
+      '<br><small style="color:#6b7488">Sistemde stoğu olup seçili tarih aralığında o depoda hiç okutulmamış ürünler. İade / arızalı hariç.</small>';
+    el('raporListe').innerHTML = html || '<div class="bos">Sayılmayan ürün yok ✓</div>';
+  };
+  var raporSecSy = raporSec;
+  raporSec = function (t) { var x = raporSecSy.apply(this, arguments); if (t !== 'sayim') el('syYer').classList.add('gizli'); return x; };
+  var xlsSayimSy = xlsSayim;
+  xlsSayim = function (wb, liste, r) {
+    xlsSayimSy(wb, liste);
+    if (!r || !r.sayilmayan) return;
+    var yerSec = el('sayimGorunum').value === 'sayilmayan' ? el('syYer').value : '', l = syListe(r, yerSec, '');
+    sayfaEkle(wb, 'Sayılmayanlar', ['Depo', 'Stok Kodu', 'Ürün Adı', 'Sistem Stoğu', 'Not'],
+      l.map(function (x) { return [x.yer, x.kod, x.ad, x.sistem, x.baskaYerde ? 'Başka depoda sayıldı' : '']; }), [14, 20, 42, 12, 22]);
+  };
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -4621,7 +4672,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204172159';
+  var UYG_SURUM = '20261204181722';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
