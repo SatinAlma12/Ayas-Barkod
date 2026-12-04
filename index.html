@@ -632,6 +632,21 @@
   .etUyari.k { background: #fff5f4; border: 2px solid #c8372d; color: #a8221a; } .etUyari.y { background: #eef7f0; border: 2px solid #97c459; color: #1b6e35; }
   #etModal label { display: block; font-size: 13px; color: #4a5568; margin: 4px 0; }
   #etmGir { flex: 1; font-size: 18px; }
+  .etDosya { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid #dde3ef; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+  .etDosya:hover { border-color: #1f55d6; box-shadow: 0 2px 10px rgba(31,85,214,.08); }
+  .etDosyaIk { width: 44px; height: 44px; border-radius: 10px; background: #e5f3ea; color: #1b6e35; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
+  .etDosya b { font-size: 15px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .etDosya small { display: block; color: #6b7488; font-size: 12px; margin-top: 2px; }
+  .etDosyaSag { text-align: right; white-space: nowrap; } .etDosyaSag strong { font-size: 16px; } .etDosyaSag small { margin-top: 0; }
+  .etMiniBar { height: 5px; border-radius: 3px; background: #dde3ef; overflow: hidden; margin-top: 6px; width: 110px; margin-left: auto; } .etMiniBar i { display: block; height: 5px; background: #1b8a3c; }
+  .etDosya.tamam .etDosyaIk { background: #1b8a3c; color: #fff; }
+  .etDosyaUst { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .etDosyaUst .btn { width: auto; margin: 0; padding: 8px 12px; }
+  .etDosyaAd { flex: 1; min-width: 160px; } .etDosyaAd b { display: block; font-size: 15px; } .etDosyaAd small { color: #6b7488; font-size: 12px; }
+  .etSilBtn, .etKirmizi { color: #a8221a !important; border-color: #f0c4c0 !important; }
+  .etDuzen { border: 1px dashed #b8c4dc; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fafbfe; }
+  .etDuzen label { display: block; font-size: 13px; color: #4a5568; margin: 6px 0 4px; }
+  .etDuzen .spAc { position: relative; }
+  .etDuzenDug { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .etDuzenDug .btn { width: auto; margin: 0; flex: 1; }
 </style>
 </head>
 <body>
@@ -767,6 +782,13 @@
         <div style="display:flex;gap:8px"><input type="text" id="etmGir" placeholder="Barkod / stok kodu" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter'){event.preventDefault();etOkut(this.value);}"><button class="btn" style="width:auto;margin:0" onclick="etOkut(el('etmGir').value)">Okut</button></div>
         <button class="btn ikincil" style="margin-top:8px" onclick="kameraAc('etic')">📷 Kamerayla Okut</button>
       </div>
+      <div id="etmDuzen" class="etDuzen gizli">
+        <label for="etmDzUrun">Ürün (stok kodu)</label>
+        <div class="spAc"><input type="text" id="etmDzUrun" placeholder="Stok kodu ya da ürün adı" autocomplete="off"><div id="etmDzOneri" class="spOneri gizli"></div></div>
+        <label for="etmDzAdet">Adet</label>
+        <input type="number" id="etmDzAdet" min="1" inputmode="numeric">
+        <div class="etDuzenDug"><button class="btn" onclick="etDuzenKaydet()">Kaydet</button><button class="btn ikincil etKirmizi" onclick="etSiparisSil()">Siparişi Sil</button><button class="btn ikincil" onclick="etDuzenAc(false)">Vazgeç</button></div>
+      </div>
       <div class="fmDug" id="etmDug"></div>
     </div>
   </div>
@@ -887,13 +909,17 @@
   <div id="eticEkran" class="kart gizli">
     <div class="spUst"><strong>E-Ticaret Kargoları</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn etYukleYetki" onclick="el('etDosya').click()">⬆ Excel Yükle</button><button class="btn ikincil" onclick="etYukle()" aria-label="Yenile">↻</button></div></div>
     <input type="file" id="etDosya" accept=".xlsx,.xls" class="gizli" onchange="etExcel(this)">
-    <div id="etGunler" class="etCipler"></div>
-    <div id="etPazar" class="etCipler"></div>
-    <div class="etUst"><span id="etIlerleme"></span><span class="etAciklama">Gri: kapalı (SKU eşleşmedi) · Sarı: E-ticarette stok yetmiyor</span></div>
-    <div class="etBar"><i id="etBarI"></i></div>
-    <input type="text" id="etAra" placeholder="Ara: müşteri, SKU…" oninput="etCiz()" autocomplete="off">
     <div id="etMesaj" class="mesaj"></div>
-    <div id="etListe"><div class="bos">Yükleniyor…</div></div>
+    <div id="etDosyalar"><div class="bos">Yükleniyor…</div></div>
+    <div id="etIcerik" class="gizli">
+      <div class="etDosyaUst"><button class="btn ikincil etGeri" onclick="etDosyaAc('')">← Dosyalar</button><div class="etDosyaAd"><b id="etDosyaAd"></b><small id="etDosyaBilgi"></small></div><button class="btn ikincil etSilBtn etYukleYetki" onclick="etDosyaSil()">🗑 Dosyayı Sil</button></div>
+      <div id="etGunler" class="etCipler"></div>
+      <div id="etPazar" class="etCipler"></div>
+      <div class="etUst"><span id="etIlerleme"></span><span class="etAciklama">Gri: kapalı (SKU eşleşmedi) · Sarı: E-ticarette stok yetmiyor</span></div>
+      <div class="etBar"><i id="etBarI"></i></div>
+      <input type="text" id="etAra" placeholder="Ara: müşteri, SKU…" oninput="etCiz()" autocomplete="off">
+      <div id="etListe"></div>
+    </div>
   </div>
   <div id="raporlar" class="kart gizli">
     <div class="satir" style="align-items:center;margin-bottom:8px"><div><strong>Raporlar</strong></div><button class="btn dar ikincil" onclick="raporAcKapat()">← Okutmaya dön</button></div>
@@ -4290,7 +4316,7 @@
 
 <script>
   /* ===== E-Ticaret kargo listesi ===== */
-  var etVeri = null, etGun = '', etPz = '', etAcik = null, etSayac = 0, etSonYukle = 0;
+  var etVeri = null, etGun = '', etPz = '', etAcik = null, etSayac = 0, etSonYukle = 0, etDosyaNo = '';
   function etYetki() { return yetkiVar('okut_cikis') || yetkiVar('siparis_duzenle'); }
   function etAc() {
     if (!durum.ben || !etYetki()) return;
@@ -4298,15 +4324,44 @@
     ['uygulama', 'raporlar', 'servisEkran', 'anaPanel', 'siparisEkran'].forEach(function (id) { el(id).classList.add('gizli'); });
     el('eticEkran').classList.remove('gizli');
     document.querySelectorAll('.etYukleYetki').forEach(function (b) { b.classList.toggle('gizli', !yetkiVar('siparis_duzenle')); });
-    window.scrollTo({ top: 0 }); etYukle(); navGuncelle();
+    window.scrollTo({ top: 0 }); etDosyaNo = ''; etGun = ''; etYukle(); navGuncelle();
   }
   function etYukle(gun) {
     if (gun !== undefined) etGun = gun;
-    if (!etVeri) el('etListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
+    if (!etVeri) el('etDosyalar').innerHTML = '<div class="bos">Yükleniyor…</div>';
     etSonYukle = Date.now();
-    return panelGet('?islem=etic' + (etGun ? '&gun=' + encodeURIComponent(etGun) : '') + '&_=' + Date.now())
-      .then(function (j) { etVeri = j.etic; etGun = etVeri.gun; etCiz(); })
-      .catch(function (e) { el('etListe').innerHTML = '<div class="bos">' + esc(e.message) + '</div>'; });
+    return panelGet('?islem=etic' + (etDosyaNo ? '&dosya=' + encodeURIComponent(etDosyaNo) + (etGun ? '&gun=' + encodeURIComponent(etGun) : '') : '') + '&_=' + Date.now())
+      .then(function (j) { etVeri = j.etic; etDosyaNo = etVeri.dosya; etGun = etVeri.gun; etCiz(); })
+      .catch(function (e) { (etDosyaNo ? el('etListe') : el('etDosyalar')).innerHTML = '<div class="bos">' + esc(e.message) + '</div>'; });
+  }
+  function etDosyaAc(no) { etDosyaNo = no; etGun = ''; etPz = ''; el('etAra').value = ''; el('etMesaj').textContent = ''; el('etMesaj').className = 'mesaj';
+    if (etVeri) { etVeri.dosya = no; etVeri.satirlar = []; etVeri.gunler = []; etCiz(); } window.scrollTo({ top: 0 }); etYukle(); }
+  function etDosyaBul(no) { return ((etVeri && etVeri.dosyalar) || []).filter(function (d) { return d.no === no; })[0]; }
+  function etGunlerYaz(l) { return l.map(function (g) { return etGunYaz(g).slice(0, 5); }).join(' · '); }
+  function etDosyaCiz() {
+    var l = etVeri.dosyalar || [];
+    el('etDosyalar').innerHTML = !l.length ? '<div class="bos">Henüz dosya yok.' + (yetkiVar('siparis_duzenle') ? ' "Excel Yükle" ile günlük kargo Excel\'ini yükleyin.' : '') + '</div>' :
+      l.map(function (d) {
+        var ac = d.toplam - d.kapali, tamam = ac > 0 && d.hazir >= ac;
+        return '<button class="etDosya bbHam' + (tamam ? ' tamam' : '') + '" onclick="etDosyaAc(\'' + esc(d.no) + '\')"><span class="etDosyaIk">' + (tamam ? '✓' : 'XLS') + '</span>' +
+          '<span style="min-width:0"><b>' + esc(d.ad) + '</b><small>' + (d.zaman ? esc(d.zaman) : '') + (d.yukleyen ? ' · ' + esc(d.yukleyen) : '') + '</small><small>Günler: ' + esc(etGunlerYaz(d.gunler)) + '</small></span>' +
+          '<span class="etDosyaSag"><strong>' + d.hazir + ' / ' + ac + '</strong><small>sipariş hazır · ' + d.adet + ' adet' + (d.kapali ? ' · ' + d.kapali + ' kapalı' : '') + '</small><span class="etMiniBar"><i style="width:' + (ac ? Math.round(d.hazir / ac * 100) : 0) + '%"></i></span></span></button>';
+      }).join('');
+  }
+  function etDosyaSil() {
+    var d = etDosyaBul(etDosyaNo); if (!d) return;
+    var msg = '"' + d.ad + '" dosyası silinsin mi?\n\nİçindeki ' + d.toplam + ' sipariş listeden kalkar.', fisle = false;
+    if (d.hazir) {
+      if (!yetkiVar('sil')) { alert('Bu dosyada ' + d.hazir + ' sipariş hazırlanmış (çıkış fişi kesilmiş). Silmek için fiş silme yetkisi gerekir; yöneticinize başvurun.'); return; }
+      msg += '\n\nDİKKAT: ' + d.hazir + ' sipariş hazırlanmış. Çıkış fişleri de silinecek ve ürünler E-TİCARET stoğuna geri dönecek.';
+      fisle = true;
+    }
+    if (!confirm(msg)) return;
+    var m = el('etMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Siliniyor…';
+    api('POST', { pin: durum.pin, islem: 'eticDosyaSil', dosya: d.no, fisleriSil: fisle }).then(function (j) {
+      m.className = 'mesaj ok'; m.textContent = 'Silindi ✓ "' + j.sonuc.ad + '" — ' + j.sonuc.siparis + ' sipariş' + (j.sonuc.fis ? ', ' + j.sonuc.fis + ' çıkış fişi geri alındı' : '');
+      panelZaman = 0; etDosyaNo = ''; etGun = ''; etYukle();
+    }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Silinemedi: ' + e.message.replace(/^HAZIR: /, ''); });
   }
   setInterval(function () { if (!el('eticEkran').classList.contains('gizli') && el('etModal').classList.contains('gizli') && !document.hidden && Date.now() - etSonYukle > 45000) etYukle(); }, 5000);
   function etGunYaz(g) { var p = String(g).split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0].slice(2) : g; }
@@ -4318,6 +4373,12 @@
   }
   function etCiz() {
     var v = etVeri; if (!v) return;
+    var icerde = !!etDosyaNo;
+    el('etDosyalar').classList.toggle('gizli', icerde); el('etIcerik').classList.toggle('gizli', !icerde);
+    if (!icerde) { etDosyaCiz(); return; }
+    var dd = etDosyaBul(etDosyaNo) || {};
+    el('etDosyaAd').textContent = dd.ad || ''; el('etDosyaBilgi').textContent = (dd.zaman || '') + (dd.yukleyen ? ' · ' + dd.yukleyen : '') + (dd.toplam ? ' · ' + dd.toplam + ' sipariş' : '');
+    document.querySelectorAll('.etYukleYetki').forEach(function (b) { b.classList.toggle('gizli', !yetkiVar('siparis_duzenle')); });
     el('etGunler').innerHTML = v.gunler.length ? v.gunler.map(function (g) { return '<button class="etCip' + (g.gun === etGun ? ' secili' : '') + '" onclick="etYukle(\'' + g.gun + '\')">' + etGunYaz(g.gun) + (g.hazir + g.kapali >= g.toplam ? ' ✓' : ' · ' + (g.toplam - g.hazir - g.kapali)) + '</button>'; }).join('') : '';
     var l = v.satirlar, pz = {};
     l.forEach(function (x) { pz[x.pazaryeri] = (pz[x.pazaryeri] || 0) + 1; });
@@ -4329,7 +4390,7 @@
     var ara = el('etAra').value.trim().toLocaleUpperCase('tr'), sira = { 'BEKLİYOR': 0, 'KAPALI': 1, 'HAZIR': 2 };
     var g = l.filter(function (x) { return (!etPz || x.pazaryeri === etPz) && (!ara || (x.musteri + ' ' + x.sku + ' ' + x.kod).toLocaleUpperCase('tr').indexOf(ara) >= 0); })
       .sort(function (a, b) { return sira[a.durum] - sira[b.durum] || a.sira - b.sira; });
-    el('etListe').innerHTML = !v.gunler.length ? '<div class="bos">Henüz liste yok.' + (yetkiVar('siparis_duzenle') ? ' "Excel Yükle" ile günlük kargo Excel\'ini yükleyin.' : '') + '</div>' :
+    el('etListe').innerHTML = !v.gunler.length ? '<div class="bos">Yükleniyor…</div>' :
       g.length ? g.map(function (x) {
         var cls = x.durum === 'HAZIR' ? ' hazir' : x.durum === 'KAPALI' ? ' kapali' : '';
         return '<button class="etSp' + cls + '" onclick="etSiparis(' + x.sira + ')"><span><b>' + esc(x.musteri) + '</b><small>' + esc(x.sku) + ' × ' + x.adet + ' · ' + esc(x.pazaryeri) + (x.kargo ? ' · ' + esc(x.kargo) : '') +
@@ -4354,10 +4415,37 @@
     if (x.durum === 'BEKLİYOR') d += '<button class="btn ikincil" onclick="etDurum(\'KAPALI\')">Siparişi Kapat</button>';
     if (x.durum === 'KAPALI' && x.kod) d += '<button class="btn ikincil" onclick="etDurum(\'BEKLİYOR\')">Yeniden Aç</button>';
     if (x.durum === 'HAZIR') d += '<button class="btn ikincil" onclick="etKapat();fisAc(\'' + esc(x.fis) + '\')">Fişi Gör</button>';
-    el('etmDug').innerHTML = d;
+    if (x.durum !== 'HAZIR' && yetkiVar('siparis_duzenle')) d += '<button class="btn ikincil" onclick="etDuzenAc(true)">✎ Düzenle</button>';
+    el('etmDug').innerHTML = d; etDuzenAc(false);
     etSayGoster();
     el('etModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
     el('etmGir').value = ''; if (ok) setTimeout(function () { el('etmGir').focus(); }, 60);
+  }
+  var etDzKod = '';
+  function etDuzenAc(ac) {
+    var x = etAcik; el('etmDuzen').classList.toggle('gizli', !ac); el('etmDug').classList.toggle('gizli', !!ac);
+    if (!ac || !x) return;
+    etDzKod = x.kod; el('etmDzUrun').value = x.kod || ''; el('etmDzAdet').value = x.adet;
+    el('etmDzUrun').placeholder = x.kod ? 'Stok kodu ya da ürün adı' : 'Eşleşmedi (' + x.sku + ') — ürün seçin';
+    setTimeout(function () { el(x.kod ? 'etmDzAdet' : 'etmDzUrun').focus(); }, 30);
+  }
+  spOneriKur('etmDzUrun', 'etmDzOneri', function () { return (spUrunler || []).map(function (u) { return { b: u.kod, k: u.ad }; }); }, function (s) { etDzKod = s ? s.b : ''; });
+  function etDuzenKaydet() {
+    var x = etAcik; if (!x) return;
+    var yaz = el('etmDzUrun').value.trim(), kod = etDzKod;
+    if (yaz && kod !== yaz) { var u = bul(yaz) || spUrunBul(yaz); kod = u ? u.kod : ''; }
+    if (!yaz) kod = '';
+    if (yaz && !kod) { alert('Ürün bulunamadı: ' + yaz + '\nListeden seçin.'); return; }
+    var adet = Math.floor(Number(el('etmDzAdet').value));
+    if (!(adet > 0)) { alert('Adet 1 veya daha büyük olmalı.'); return; }
+    api('POST', { pin: durum.pin, islem: 'eticDuzenle', gun: x.gun, sira: x.sira, kod: kod, adet: adet })
+      .then(function () { etKapat(); etYukle(); }).catch(function (e) { alert(e.message); });
+  }
+  function etSiparisSil() {
+    var x = etAcik; if (!x) return;
+    if (!confirm(x.musteri + ' — ' + (x.kod || x.sku) + ' × ' + x.adet + '\n\nBu sipariş listeden silinsin mi?')) return;
+    api('POST', { pin: durum.pin, islem: 'eticDuzenle', gun: x.gun, sira: x.sira, sil: true })
+      .then(function () { etKapat(); etYukle(); }).catch(function (e) { alert(e.message); });
   }
   function etSayGoster() { var x = etAcik, n = x.durum === 'HAZIR' ? x.adet : etSayac; el('etmSay').textContent = x.kod ? n + ' / ' + x.adet : ''; el('etmSay').className = 'etSay' + (n >= x.adet ? ' tam' : ''); }
   function etKapat() { el('etModal').classList.add('gizli'); document.body.style.overflow = ''; etAcik = null; }
@@ -4420,11 +4508,11 @@
           });
           if (!gunler.length) { m.className = 'mesaj hata'; m.textContent = 'Excel\'de sipariş bulunamadı (başlık satırında "SKU" sütunu olmalı).'; return; }
           var ozet = gunler.map(function (g) { return etGunYaz(g.gun) + ': ' + g.satirlar.length + ' satır'; }).join('\n');
-          if (!confirm('Yüklenecek:\n' + ozet + '\n\nAynı gün daha önce yüklendiyse okutulmuş (hazır) siparişler korunur, diğerleri yenisiyle değişir. Devam?')) { m.className = 'mesaj'; m.textContent = ''; return; }
+          if (!confirm('"' + f.name + '" yeni dosya olarak yüklenecek:\n' + ozet + '\n\nDaha önce yüklenmiş siparişler (aynı gün + müşteri + SKU) tekrar eklenmez. Devam?')) { m.className = 'mesaj'; m.textContent = ''; return; }
           m.textContent = 'Yükleniyor…';
-          api('POST', { pin: durum.pin, islem: 'eticYukle', gunler: gunler }).then(function (j) {
-            m.className = 'mesaj ok'; m.textContent = 'Yüklendi ✓ ' + j.sonuc.ozet.map(function (o) { return etGunYaz(o.gun) + ': ' + o.yeni + ' sipariş' + (o.kapali ? ', ' + o.kapali + ' kapalı (SKU eşleşmedi)' : '') + (o.korunan ? ', ' + o.korunan + ' hazır korundu' : ''); }).join(' · ');
-            etYukle(gunler[gunler.length - 1].gun);
+          api('POST', { pin: durum.pin, islem: 'eticYukle', dosyaAdi: f.name, gunler: gunler }).then(function (j) {
+            m.className = 'mesaj ok'; m.textContent = 'Yüklendi ✓ "' + j.sonuc.ad + '" — ' + j.sonuc.ozet.map(function (o) { return etGunYaz(o.gun) + ': ' + (o.yeni + o.kapali) + ' sipariş' + (o.kapali ? ' (' + o.kapali + ' kapalı, SKU eşleşmedi)' : '') + (o.atlanan ? ', ' + o.atlanan + ' zaten yüklüydü' : ''); }).join(' · ');
+            panelZaman = 0; etDosyaNo = j.sonuc.dosya; etGun = ''; etPz = ''; etYukle();
           }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Yüklenemedi: ' + e.message; });
         } catch (e) { m.className = 'mesaj hata'; m.textContent = 'Excel okunamadı: ' + e.message; }
       };
@@ -4498,7 +4586,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204121019';
+  var UYG_SURUM = '20261204122621';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
