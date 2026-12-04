@@ -611,6 +611,27 @@
   .hrOzet .g { color: #1b6e35; font-weight: 700; } .hrOzet .c { color: #a8221a; font-weight: 700; }
   .hrKutular { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
   .hrKutular div { border-radius: 10px; padding: 8px 10px; background: #f6f8fc; } .hrKutular small { display: block; color: #6b7488; font-size: 12px; } .hrKutular b { font-size: 20px; }
+
+  .etCipler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .etCip { border: 1px solid #cdd5e6; background: #fff; color: #1b2540; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .etCip.secili { background: #1f55d6; border-color: #1f55d6; color: #fff; }
+  .etUst { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #4a5568; }
+  .etAciklama { font-size: 12px; color: #6b7488; }
+  .etBar { height: 8px; border-radius: 4px; background: #dde3ef; overflow: hidden; margin: 6px 0 10px; } .etBar i { display: block; height: 8px; width: 0; background: #1b8a3c; transition: width .3s; }
+  #etAra { margin-bottom: 8px; }
+  .etSp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid #dde3ef; border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; }
+  .etSp:hover { border-color: #1f55d6; } .etSp.hazir { opacity: .55; } .etSp.kapali { background: #f4f5f8; cursor: default; }
+  .etSp b { font-size: 15px; } .etSp small { display: block; color: #6b7488; font-size: 12px; margin-top: 2px; }
+  .etDurum { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .etDurum.bek { background: #e6f1fb; color: #0c447c; } .etDurum.haz { background: #e1f3e6; color: #1b6e35; } .etDurum.kap { background: #eef1f7; color: #4a5568; } .etDurum.sar { background: #fff1c7; color: #7a5200; }
+  .etUrun { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid #e3e8f2; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .etUrun b { font-size: 16px; } .etUrun small { display: block; color: #6b7488; }
+  .etSay { font-size: 22px; font-weight: 800; color: #4a5568; white-space: nowrap; } .etSay.tam { color: #1b6e35; }
+  .etStok { font-size: 13px; color: #4a5568; margin-bottom: 8px; } .etStok.az { color: #7a5200; font-weight: 600; }
+  .etUyari { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 15px; line-height: 1.45; }
+  .etUyari.k { background: #fff5f4; border: 2px solid #c8372d; color: #a8221a; } .etUyari.y { background: #eef7f0; border: 2px solid #97c459; color: #1b6e35; }
+  #etModal label { display: block; font-size: 13px; color: #4a5568; margin: 4px 0; }
+  #etmGir { flex: 1; font-size: 18px; }
 </style>
 </head>
 <body>
@@ -623,6 +644,7 @@
   <button data-n="rapor" onclick="navGit('rapor')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Raporlar</button>
   <button data-n="siparis" class="navGizli" onclick="navGit('siparis')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg> Siparişler</button>
   <button data-n="ihracat" class="navGizli" onclick="navGit('ihracat')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> İhracat</button>
+  <button data-n="etic" class="navGizli" onclick="navGit('etic')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg> E-Ticaret</button>
   <button data-n="personel" class="yonetimBtn" onclick="navGit('personel')"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5.5-4-6.5"/></svg> Kullanıcılar</button>
   <div class="kullanici">
     <div class="kisiSatir"><div class="avatar" id="navAvatar"></div><div><b id="navAd"></b><small id="navRol"></small></div></div>
@@ -636,6 +658,7 @@
   <button data-n="servis" onclick="navGit('servis')"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg> Servis</button>
   <button data-n="rapor" onclick="navGit('rapor')"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Raporlar</button>
   <button data-n="siparis" class="navGizli" onclick="navGit('siparis')"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg> Sipariş</button>
+  <button data-n="etic" class="navGizli" onclick="navGit('etic')"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg><span>E-Tic.</span></button>
   <button data-n="ayar" onclick="navGit('ayar')"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menü</button>
 </nav>
 <header>
@@ -730,6 +753,21 @@
     <div class="fmKutu" role="dialog" aria-modal="true">
       <div class="fmUst"><div><div class="fmBaslik" id="okBaslik"></div><div class="fmAlt" id="okAlt"></div></div><button class="fmX" onclick="okKapat()" aria-label="Kapat">×</button></div>
       <div id="okIc"></div>
+    </div>
+  </div>
+
+  <div id="etModal" class="fmArka gizli" onclick="if(event.target===this)etKapat()">
+    <div class="fmKutu" role="dialog" aria-modal="true" style="max-width:520px">
+      <div class="fmUst"><div><div class="fmBaslik" id="etmAd"></div><div class="fmAlt" id="etmAlt"></div></div><button class="fmX" onclick="etKapat()" aria-label="Kapat">×</button></div>
+      <div class="etUrun"><div><b id="etmKod"></b><small id="etmUrunAd"></small><small id="etmSku"></small></div><span id="etmSay" class="etSay"></span></div>
+      <div id="etmStok" class="etStok"></div>
+      <div id="etmUyari" class="etUyari gizli"></div>
+      <div id="etmOkut">
+        <label for="etmGir">Ürünü okutun</label>
+        <div style="display:flex;gap:8px"><input type="text" id="etmGir" placeholder="Barkod / stok kodu" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter'){event.preventDefault();etOkut(this.value);}"><button class="btn" style="width:auto;margin:0" onclick="etOkut(el('etmGir').value)">Okut</button></div>
+        <button class="btn ikincil" style="margin-top:8px" onclick="kameraAc('etic')">📷 Kamerayla Okut</button>
+      </div>
+      <div class="fmDug" id="etmDug"></div>
     </div>
   </div>
   <!-- SERVİS KAYITLARI -->
@@ -844,6 +882,18 @@
       <input type="text" id="ihMusAra" placeholder="Müşteri ara…" oninput="ihMusteriCiz()" autocomplete="off" style="margin-bottom:8px">
       <div id="ihMusteriListe"></div>
     </details>
+  </div>
+
+  <div id="eticEkran" class="kart gizli">
+    <div class="spUst"><strong>E-Ticaret Kargoları</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn etYukleYetki" onclick="el('etDosya').click()">⬆ Excel Yükle</button><button class="btn ikincil" onclick="etYukle()" aria-label="Yenile">↻</button></div></div>
+    <input type="file" id="etDosya" accept=".xlsx,.xls" class="gizli" onchange="etExcel(this)">
+    <div id="etGunler" class="etCipler"></div>
+    <div id="etPazar" class="etCipler"></div>
+    <div class="etUst"><span id="etIlerleme"></span><span class="etAciklama">Gri: kapalı (SKU eşleşmedi) · Sarı: E-ticarette stok yetmiyor</span></div>
+    <div class="etBar"><i id="etBarI"></i></div>
+    <input type="text" id="etAra" placeholder="Ara: müşteri, SKU…" oninput="etCiz()" autocomplete="off">
+    <div id="etMesaj" class="mesaj"></div>
+    <div id="etListe"><div class="bos">Yükleniyor…</div></div>
   </div>
   <div id="raporlar" class="kart gizli">
     <div class="satir" style="align-items:center;margin-bottom:8px"><div><strong>Raporlar</strong></div><button class="btn dar ikincil" onclick="raporAcKapat()">← Okutmaya dön</button></div>
@@ -1347,6 +1397,7 @@
   function kameraHata(m) {
     if (kameraModu === 'svUrun') { el('svFormMesaj').className = 'mesaj hata'; el('svFormMesaj').textContent = m; }
     else if (kameraModu === 'svBul') { el('svSecim').className = 'mesaj hata'; el('svSecim').textContent = m; }
+    else if (kameraModu === 'etic') { etUyari(m, 'k'); }
     else mesaj(m, 'hata');
   }
   function kameraAc(mod) {
@@ -1360,7 +1411,7 @@
         el('kameraKutu').classList.add('acik');
         document.body.style.overflow = 'hidden';
         el('kameraMesaj').className = ''; el('kameraSayac').textContent = '';
-        el('kameraBaslik').textContent = kameraModu === 'svUrun' ? 'Servis: ürün okut' : (kameraModu === 'svBul' ? 'Servis kaydı bul' : el('listeBaslik').textContent);
+        el('kameraBaslik').textContent = kameraModu === 'etic' ? 'E-Ticaret: ürün okut' : kameraModu === 'svUrun' ? 'Servis: ürün okut' : (kameraModu === 'svBul' ? 'Servis kaydı bul' : el('listeBaslik').textContent);
         try { el('artArda').checked = localStorage.getItem('artArda') === '1'; } catch (e) {}
         el('kameraAlt').style.visibility = kameraModu === 'okutma' ? 'visible' : 'hidden';
         okunanBuOturum = 0; sonKod = ''; sonGorulme = 0;
@@ -1420,6 +1471,7 @@
 
   // Kamera bir barkod okuyunca: tek okumada kamerayı kapat, art arda modunda açık tut
   function kameraOkudu(metin) {
+    if (kameraModu === 'etic') { taraniyor = false; setTimeout(function () { kameraKapat(); etOkut(metin); }, 250); return; }
     if (kameraModu !== 'okutma') { // servis ekranından açıldıysa: tek okuma, sonucu servise ver
       taraniyor = false; sinyal(true); cerceveRenk('okundu');
       setTimeout(function () { kameraKapat(); if (kameraModu === 'svUrun') svUrunEkle(metin); else svBarkodSonuc(metin); }, 300);
@@ -4235,6 +4287,172 @@
   var raporCizHr = raporCiz;
   raporCiz = function () { if (raporTuru === 'hareket') hrDepoDoldur(); var x = raporCizHr.apply(this, arguments); try { hrDepoOzet(); } catch (e) { console.log(e); } return x; };
 </script>
+
+<script>
+  /* ===== E-Ticaret kargo listesi ===== */
+  var etVeri = null, etGun = '', etPz = '', etAcik = null, etSayac = 0, etSonYukle = 0;
+  function etYetki() { return yetkiVar('okut_cikis') || yetkiVar('siparis_duzenle'); }
+  function etAc() {
+    if (!durum.ben || !etYetki()) return;
+    if (typeof akis !== 'undefined' && akis) kameraKapat();
+    ['uygulama', 'raporlar', 'servisEkran', 'anaPanel', 'siparisEkran'].forEach(function (id) { el(id).classList.add('gizli'); });
+    el('eticEkran').classList.remove('gizli');
+    document.querySelectorAll('.etYukleYetki').forEach(function (b) { b.classList.toggle('gizli', !yetkiVar('siparis_duzenle')); });
+    window.scrollTo({ top: 0 }); etYukle(); navGuncelle();
+  }
+  function etYukle(gun) {
+    if (gun !== undefined) etGun = gun;
+    if (!etVeri) el('etListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
+    etSonYukle = Date.now();
+    return panelGet('?islem=etic' + (etGun ? '&gun=' + encodeURIComponent(etGun) : '') + '&_=' + Date.now())
+      .then(function (j) { etVeri = j.etic; etGun = etVeri.gun; etCiz(); })
+      .catch(function (e) { el('etListe').innerHTML = '<div class="bos">' + esc(e.message) + '</div>'; });
+  }
+  setInterval(function () { if (!el('eticEkran').classList.contains('gizli') && el('etModal').classList.contains('gizli') && !document.hidden && Date.now() - etSonYukle > 45000) etYukle(); }, 5000);
+  function etGunYaz(g) { var p = String(g).split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0].slice(2) : g; }
+  function etDurumHtml(x) {
+    if (x.durum === 'HAZIR') return '<span class="etDurum haz">✓ Hazır</span>';
+    if (x.durum === 'KAPALI') return '<span class="etDurum kap">Kapalı</span>';
+    var st = (etVeri.stok || {})[x.kod] || 0;
+    return st < x.adet ? '<span class="etDurum sar">Stok ' + st + '/' + x.adet + '</span>' : '<span class="etDurum bek">Bekliyor</span>';
+  }
+  function etCiz() {
+    var v = etVeri; if (!v) return;
+    el('etGunler').innerHTML = v.gunler.length ? v.gunler.map(function (g) { return '<button class="etCip' + (g.gun === etGun ? ' secili' : '') + '" onclick="etYukle(\'' + g.gun + '\')">' + etGunYaz(g.gun) + (g.hazir + g.kapali >= g.toplam ? ' ✓' : ' · ' + (g.toplam - g.hazir - g.kapali)) + '</button>'; }).join('') : '';
+    var l = v.satirlar, pz = {};
+    l.forEach(function (x) { pz[x.pazaryeri] = (pz[x.pazaryeri] || 0) + 1; });
+    if (etPz && !pz[etPz]) etPz = '';
+    el('etPazar').innerHTML = l.length ? '<button class="etCip' + (etPz ? '' : ' secili') + '" onclick="etPz=\'\';etCiz()">Tümü ' + l.length + '</button>' + Object.keys(pz).map(function (k) { return '<button class="etCip' + (etPz === k ? ' secili' : '') + '" onclick="etPz=\'' + esc(k) + '\';etCiz()">' + esc(k || '—') + ' ' + pz[k] + '</button>'; }).join('') : '';
+    var acikl = l.filter(function (x) { return x.durum !== 'KAPALI'; }), hz = acikl.filter(function (x) { return x.durum === 'HAZIR'; }).length;
+    el('etIlerleme').textContent = l.length ? hz + ' / ' + acikl.length + ' sipariş hazır · ' + acikl.reduce(function (a, x) { return a + x.adet; }, 0) + ' adet' + (l.length > acikl.length ? ' · ' + (l.length - acikl.length) + ' kapalı' : '') : '';
+    el('etBarI').style.width = acikl.length ? Math.round(hz / acikl.length * 100) + '%' : '0';
+    var ara = el('etAra').value.trim().toLocaleUpperCase('tr'), sira = { 'BEKLİYOR': 0, 'KAPALI': 1, 'HAZIR': 2 };
+    var g = l.filter(function (x) { return (!etPz || x.pazaryeri === etPz) && (!ara || (x.musteri + ' ' + x.sku + ' ' + x.kod).toLocaleUpperCase('tr').indexOf(ara) >= 0); })
+      .sort(function (a, b) { return sira[a.durum] - sira[b.durum] || a.sira - b.sira; });
+    el('etListe').innerHTML = !v.gunler.length ? '<div class="bos">Henüz liste yok.' + (yetkiVar('siparis_duzenle') ? ' "Excel Yükle" ile günlük kargo Excel\'ini yükleyin.' : '') + '</div>' :
+      g.length ? g.map(function (x) {
+        var cls = x.durum === 'HAZIR' ? ' hazir' : x.durum === 'KAPALI' ? ' kapali' : '';
+        return '<button class="etSp' + cls + '" onclick="etSiparis(' + x.sira + ')"><span><b>' + esc(x.musteri) + '</b><small>' + esc(x.sku) + ' × ' + x.adet + ' · ' + esc(x.pazaryeri) + (x.kargo ? ' · ' + esc(x.kargo) : '') +
+          (x.durum === 'HAZIR' ? ' · ' + esc(x.fis) : x.durum === 'KAPALI' && x.not ? ' · ' + esc(x.not) : '') + '</small></span>' + etDurumHtml(x) + '</button>';
+      }).join('') : '<div class="bos">Bu seçimde sipariş yok.</div>';
+  }
+  function etUyari(t, tip) { var u = el('etmUyari'); u.innerHTML = t; u.className = 'etUyari ' + (tip || 'k') + (t ? '' : ' gizli'); }
+  function etSiparis(sira) {
+    var x = etVeri.satirlar.filter(function (y) { return y.sira === sira; })[0]; if (!x) return;
+    etAcik = x; etSayac = 0;
+    el('etmAd').textContent = x.musteri; el('etmAlt').textContent = etGunYaz(x.gun) + ' · ' + x.pazaryeri + (x.kargo ? ' · ' + x.kargo : '');
+    el('etmKod').textContent = x.kod || x.sku; el('etmUrunAd').textContent = x.ad || '';
+    el('etmSku').textContent = 'Excel SKU: ' + x.sku;
+    var st = (etVeri.stok || {})[x.kod] || 0, ok = x.durum === 'BEKLİYOR';
+    el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'E-TİCARET deposundan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : 'E-TİCARET stok: ' + st + (st < x.adet ? ' — siparişe yetmiyor (' + x.adet + ' gerekiyor). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' : '');
+    el('etmStok').className = 'etStok' + (ok && st < x.adet ? ' az' : '');
+    el('etmOkut').classList.toggle('gizli', !ok || !yetkiVar('okut_cikis') || st < x.adet);   // stok yetmiyorsa okutma açılmaz (önce transfer)
+    etUyari(x.durum === 'KAPALI' ? 'Bu sipariş kapalı' + (x.not ? ' (' + esc(x.not) + ')' : '') + '. Kendi içinizde ayrıca çözülecek.' : '', 'k');
+    if (x.durum === 'KAPALI') el('etmUyari').style.cssText = 'background:#f4f5f8;border:1px solid #dde3ef;color:#4a5568';
+    else el('etmUyari').style.cssText = '';
+    var d = '';
+    if (x.durum === 'BEKLİYOR') d += '<button class="btn ikincil" onclick="etDurum(\'KAPALI\')">Siparişi Kapat</button>';
+    if (x.durum === 'KAPALI' && x.kod) d += '<button class="btn ikincil" onclick="etDurum(\'BEKLİYOR\')">Yeniden Aç</button>';
+    if (x.durum === 'HAZIR') d += '<button class="btn ikincil" onclick="etKapat();fisAc(\'' + esc(x.fis) + '\')">Fişi Gör</button>';
+    el('etmDug').innerHTML = d;
+    etSayGoster();
+    el('etModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+    el('etmGir').value = ''; if (ok) setTimeout(function () { el('etmGir').focus(); }, 60);
+  }
+  function etSayGoster() { var x = etAcik, n = x.durum === 'HAZIR' ? x.adet : etSayac; el('etmSay').textContent = x.kod ? n + ' / ' + x.adet : ''; el('etmSay').className = 'etSay' + (n >= x.adet ? ' tam' : ''); }
+  function etKapat() { el('etModal').classList.add('gizli'); document.body.style.overflow = ''; etAcik = null; }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('etModal').classList.contains('gizli')) etKapat(); });
+  function etOkut(metin) {
+    var x = etAcik; metin = String(metin || '').trim(); el('etmGir').value = '';
+    if (!x || !metin || x.durum !== 'BEKLİYOR') return;
+    var u = bul(metin) || spUrunBul(metin);
+    if (!u) { sinyal(false); etUyari('⛔ Ürün bulunamadı: <b>' + esc(metin) + '</b>', 'k'); el('etmGir').focus(); return; }
+    if (u.kod !== x.kod) {
+      sinyal(false);
+      etUyari('<b>⛔ YANLIŞ ÜRÜN — okutulmadı</b><br>Okutulan: <b>' + esc(u.kod) + '</b><br><small>' + esc(u.ad) + '</small><br>Bu siparişte: <b>' + esc(x.kod) + '</b><br><small>' + esc(x.ad) + '</small>', 'k');
+      el('etmGir').focus(); return;
+    }
+    etSayac++; sinyal(true); etSayGoster();
+    if (etSayac < x.adet) { etUyari('✓ Doğru ürün — ' + etSayac + ' / ' + x.adet + '. Sıradakini okutun.', 'y'); el('etmGir').focus(); return; }
+    etUyari('✓ Doğru ürün — kaydediliyor…', 'y'); el('etmOkut').classList.add('gizli');
+    api('POST', { pin: durum.pin, islem: 'eticTamamla', gun: x.gun, sira: x.sira, kod: x.kod, adet: x.adet })
+      .then(function (j) {
+        x.durum = 'HAZIR'; x.fis = j.sonuc.fisNo; etSayGoster();
+        etUyari('<b>✓ Sipariş hazır</b> — ' + x.adet + ' adet E-TİCARET\'ten düşüldü (' + esc(j.sonuc.fisNo) + ')', 'y');
+        panelZaman = 0; etCiz(); setTimeout(function () { if (etAcik === x) etKapat(); etYukle(); }, 1300);
+      })
+      .catch(function (e) { etSayac = 0; etSayGoster(); el('etmOkut').classList.remove('gizli'); sinyal(false); etUyari('Kaydedilemedi: ' + esc(e.message), 'k'); });
+  }
+  function etDurum(d) {
+    var x = etAcik; if (!x) return;
+    var not = '';
+    if (d === 'KAPALI') { not = prompt('Sipariş kapatılsın. Not (isteğe bağlı):', ''); if (not === null) return; }
+    api('POST', { pin: durum.pin, islem: 'eticDurum', gun: x.gun, sira: x.sira, durum: d, not: not })
+      .then(function () { etKapat(); etYukle(); }).catch(function (e) { alert(e.message); });
+  }
+  // Excel okuma: her sayfa bir gün; başlık satırında SKU / ADET / PAZARYERİ / KARGO aranır
+  function etExcel(inp) {
+    var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    var m = el('etMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Excel okunuyor…';
+    xlsxHazir().then(function () {
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(rd.result), { type: 'array', cellDates: true }), gunler = [];
+          wb.SheetNames.forEach(function (ad) {
+            var rows = XLSX.utils.sheet_to_json(wb.Sheets[ad], { header: 1, raw: true, defval: '' });
+            var gun = '', mm = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(ad);
+            for (var i = 0; i < Math.min(rows.length, 5) && !gun; i++) rows[i].forEach(function (c) { if (!gun && c instanceof Date) gun = ymd(new Date(c.getTime() + 12 * 3600e3)); });
+            if (!gun && mm) gun = (mm[3].length === 2 ? '20' + mm[3] : mm[3]) + '-' + ('0' + mm[2]).slice(-2) + '-' + ('0' + mm[1]).slice(-2);
+            var bi = -1, kol = {};
+            for (var j = 0; j < Math.min(rows.length, 10); j++) {
+              var b = rows[j].map(function (c) { return String(c).toLocaleUpperCase('tr').trim(); });
+              if (b.indexOf('SKU') >= 0) { bi = j; b.forEach(function (h, k) { if (h === 'SKU') kol.sku = k; else if (/^ADE/.test(h)) kol.adet = k; else if (/PAZAR/.test(h)) kol.pz = k; else if (/KARGO/.test(h)) kol.kargo = k; else if (/DURUM/.test(h)) kol.durum = k; else if (/MÜŞTERİ|MUSTERI|FATURA/.test(h)) kol.mus = k; }); break; }
+            }
+            if (bi < 0 || !gun) return;
+            var sat = [];
+            rows.slice(bi + 1).forEach(function (r) {
+              var sku = String(r[kol.sku] || '').trim(), mus = String(r[kol.mus] || '').trim(), d = String(kol.durum >= 0 ? r[kol.durum] : '').toLocaleUpperCase('tr');
+              if (!sku || !mus || /İPTAL|IPTAL/.test(d)) return;
+              sat.push({ musteri: mus, sku: sku, adet: Number(r[kol.adet]) || 1, pazaryeri: String(kol.pz >= 0 ? r[kol.pz] : '').trim(), kargo: String(kol.kargo >= 0 ? r[kol.kargo] : '').trim() });
+            });
+            if (sat.length) gunler.push({ gun: gun, satirlar: sat });
+          });
+          if (!gunler.length) { m.className = 'mesaj hata'; m.textContent = 'Excel\'de sipariş bulunamadı (başlık satırında "SKU" sütunu olmalı).'; return; }
+          var ozet = gunler.map(function (g) { return etGunYaz(g.gun) + ': ' + g.satirlar.length + ' satır'; }).join('\n');
+          if (!confirm('Yüklenecek:\n' + ozet + '\n\nAynı gün daha önce yüklendiyse okutulmuş (hazır) siparişler korunur, diğerleri yenisiyle değişir. Devam?')) { m.className = 'mesaj'; m.textContent = ''; return; }
+          m.textContent = 'Yükleniyor…';
+          api('POST', { pin: durum.pin, islem: 'eticYukle', gunler: gunler }).then(function (j) {
+            m.className = 'mesaj ok'; m.textContent = 'Yüklendi ✓ ' + j.sonuc.ozet.map(function (o) { return etGunYaz(o.gun) + ': ' + o.yeni + ' sipariş' + (o.kapali ? ', ' + o.kapali + ' kapalı (SKU eşleşmedi)' : '') + (o.korunan ? ', ' + o.korunan + ' hazır korundu' : ''); }).join(' · ');
+            etYukle(gunler[gunler.length - 1].gun);
+          }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Yüklenemedi: ' + e.message; });
+        } catch (e) { m.className = 'mesaj hata'; m.textContent = 'Excel okunamadı: ' + e.message; }
+      };
+      rd.readAsArrayBuffer(f);
+    });
+  }
+  // Menü / ekran geçişleri
+  var navGitEt = navGit;
+  navGit = function (n) { if (n === 'etic') { etAc(); return; } el('eticEkran').classList.add('gizli'); navGitEt(n); };
+  var navGuncelleEt = navGuncelle;
+  navGuncelle = function () {
+    navGuncelleEt();
+    var var_ = !!durum.ben && etYetki();
+    document.querySelectorAll('[data-n="etic"]').forEach(function (x) { x.classList.toggle('navGizli', !var_); });
+    if (!el('eticEkran').classList.contains('gizli')) {
+      if (!var_ || !el('girisEkrani').classList.contains('gizli')) { el('eticEkran').classList.add('gizli'); return; }
+      document.querySelectorAll('#yanMenu [data-n], #altMenu [data-n]').forEach(function (x) { x.classList.toggle('secili', x.dataset.n === 'etic'); });
+      el('sayfaBaslik').textContent = 'E-Ticaret';
+    }
+  };
+  ['uygulama', 'raporlar', 'servisEkran', 'anaPanel', 'siparisEkran'].forEach(function (id) {
+    new MutationObserver(function () { if (!el(id).classList.contains('gizli') && !el('eticEkran').classList.contains('gizli')) el('eticEkran').classList.add('gizli'); }).observe(el(id), { attributes: true, attributeFilter: ['class'] });
+  });
+  new MutationObserver(function () { navGuncelle(); }).observe(el('eticEkran'), { attributes: true, attributeFilter: ['class'] });
+  var cikisYapEt = cikisYap;
+  cikisYap = function (m) { el('eticEkran').classList.add('gizli'); etVeri = null; return cikisYapEt(m); };
+  navGuncelle();
+</script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
@@ -4280,7 +4498,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204120305';
+  var UYG_SURUM = '20261204121019';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
