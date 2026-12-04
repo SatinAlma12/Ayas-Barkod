@@ -38,7 +38,7 @@
   .mod button { flex: 1; padding: 12px 4px; font-size: 14px; font-weight: 700; border: 2px solid #cdd3dd; border-radius: 10px; background: #fff; color: #5b6475; }
   .mod button small { font-weight: 400; font-size: 11px; }
   .mod button.secili[data-m="GİRİŞ"] { background: #1e8e3e; border-color: #1e8e3e; color: #fff; }
-  .mod button.secili[data-m="TRANSFER"] { background: #e37400; border-color: #e37400; color: #fff; }
+  .mod button.secili[data-m="TRANSFER"] { background: #1f3f8f; border-color: #1f3f8f; color: #fff; }
   .mod button.secili[data-m="ÇIKIŞ"] { background: #d93025; border-color: #d93025; color: #fff; }
   .mod button.secili[data-m="SAYIM"] { background: #7b1fa2; border-color: #7b1fa2; color: #fff; }
   .farklar { margin-top: 6px; font-size: 14px; }
@@ -144,7 +144,7 @@
   .rozet.TESLİM { background: #00796b; }
   .tslm { font-size: 12px; font-weight: 600; color: #1b6e35; margin-top: 2px; } .tslm.bek { color: #a15c00; }
   .tslmP { color: #1b6e35 !important; font-weight: 600; } .tslmP.bek { color: #a15c00 !important; }
-  .rozet.GİRİŞ { background: #1e8e3e; } .rozet.TRANSFER { background: #e37400; } .rozet.ÇIKIŞ { background: #d93025; } .rozet.SAYIM { background: #7b1fa2; }
+  .rozet.GİRİŞ { background: #1e8e3e; } .rozet.TRANSFER { background: #1f3f8f; } .rozet.ÇIKIŞ { background: #d93025; } .rozet.SAYIM { background: #7b1fa2; }
   .yerler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; text-align: center; font-size: 12px; color: #5b6475; }
   .yerler b { display: block; font-size: 15px; color: #1d2433; }
   .yerler b.eksi { color: #b3261e; }
@@ -228,7 +228,7 @@
   .mod button { --c: var(--mavi); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 92px; padding: 10px 4px; border: 1px solid var(--cizgi); border-top: 4px solid var(--c); border-radius: 14px; background: #fff; color: var(--metin); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.05); }
   .mod button .ikon { color: var(--c); width: 26px; height: 26px; }
   .mod button small { color: var(--soluk); }
-  .mod button[data-m="GİRİŞ"] { --c: #1e8e3e; } .mod button[data-m="TRANSFER"] { --c: #c25e00; }
+  .mod button[data-m="GİRİŞ"] { --c: #1e8e3e; } .mod button[data-m="TRANSFER"] { --c: #1f3f8f; }
   .mod button[data-m="ÇIKIŞ"] { --c: #c62828; } .mod button[data-m="SAYIM"] { --c: #6a1b9a; }
   .mod button.secili[data-m] { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 4px 12px rgba(16,24,40,.18); }
   .mod button.secili .ikon, .mod button.secili small { color: #fff; }
@@ -4280,7 +4280,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204115847';
+  var UYG_SURUM = '20261204120305';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
