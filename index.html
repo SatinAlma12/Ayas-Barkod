@@ -2645,7 +2645,7 @@
   var TUR_GORUNUM = {
     'GİRİŞ': { c: '#1e8e3e', d: '<path d="M12 4v16M5 13l7 7 7-7"/>', isaret: '+' },
     'ÇIKIŞ': { c: '#d32f2f', d: '<path d="M12 20V4M5 11l7-7 7 7"/>', isaret: '−' },
-    'TRANSFER': { c: '#c25e00', d: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', isaret: '' },
+    'TRANSFER': { c: '#1f3f8f', d: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', isaret: '' },
     'TESLİM': { c: '#00796b', d: '<path d="M4 12l5 5L20 6"/>', isaret: '' },
     'SAYIM': { c: '#6a1b9a', d: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>', isaret: '' }
   };
@@ -3975,7 +3975,7 @@
 <script>
   /* ===== Fiş detay penceresi ===== */
   var fmVeri = null;
-  var FM_RENK = { 'GİRİŞ': '#1e8e3e', 'ÇIKIŞ': '#d32f2f', 'TRANSFER': '#c25e00', 'SAYIM': '#6a1b9a', 'DEVİR': '#4a5568' };
+  var FM_RENK = { 'GİRİŞ': '#1e8e3e', 'ÇIKIŞ': '#d32f2f', 'TRANSFER': '#1f3f8f', 'SAYIM': '#6a1b9a', 'DEVİR': '#4a5568' };
   function fisAc(no) {
     if (!no) return;
     if (!yetkiVar('rapor')) { alert('Fiş ayrıntısı için rapor yetkisi gerekli.'); return; }
@@ -4280,7 +4280,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204114253';
+  var UYG_SURUM = '20261204115847';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
