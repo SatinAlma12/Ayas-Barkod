@@ -1076,7 +1076,7 @@
     <div id="satPRapor" class="satPane gizli">
       <div id="satRapCip" class="svCipler"></div>
       <div class="satRapTarih"><input type="date" id="satRapBas"><input type="date" id="satRapBit"><select id="satRapGrup"><option value="gun">Günlük</option><option value="hafta">Haftalık</option><option value="ay">Aylık</option><option value="yil">Yıllık</option></select><button class="btn" onclick="satRaporYukle()">Göster</button><button class="btn yesil" onclick="satRaporExcel()">Excel</button></div>
-      <div id="satRapIc"><div class="bos">Dönem seçin.</div></div>
+      <div id="satRapFiltre" class="satRapFiltre gizli"></div><div id="satRapIc"><div class="bos">Dönem seçin.</div></div>
     </div>
 
     <div id="satPVeri" class="satPane gizli">
@@ -5479,7 +5479,7 @@
     satis.forEach(function (p) {
       ekle(para, 'kh', p.para, p.toplam.kdvHaric); ekle(para, 'genel', p.para, p.toplam.genel);
       var dk = satDonemAnahtar(satGunu(p.satisTarihi), tur); ekle(donem, dk, p.para, p.toplam.kdvHaric);
-      var t = tem[p.hazirlayan] = tem[p.hazirlayan] || { ad: p.hazirlayan, adet: 0, teklif: 0, tutar: {} }; t.adet++; t.tutar[p.para] = (t.tutar[p.para] || 0) + p.toplam.kdvHaric;
+      var t = tem[p.hazirlayan] = tem[p.hazirlayan] || { ad: p.hazirlayan, adet: 0, teklif: 0, tutar: {} }; t.adet++; t.tutar[p.para] = (t.tutar[p.para] || 0) + p.toplam.kdvHaric; t.urunAdet = (t.urunAdet || 0); t.cesitler = t.cesitler || {}; p.satirlar.forEach(function (x) { t.urunAdet += x.adet; t.cesitler[x.kod] = 1; });
       var m = mus[p.musteri.unvan] = mus[p.musteri.unvan] || { ad: p.musteri.unvan, adet: 0, tutar: {} }; m.adet++; m.tutar[p.para] = (m.tutar[p.para] || 0) + p.toplam.kdvHaric;
       p.satirlar.forEach(function (x) { var u = urun[x.kod] = urun[x.kod] || { kod: x.kod, ad: x.ad, adet: 0, tutar: {} }; u.adet += x.adet; u.tutar[p.para] = (u.tutar[p.para] || 0) + satSatirNet(p, x); });
     });
@@ -5501,6 +5501,7 @@
     el('satRapIc').innerHTML =
       '<div class="satKpi"><div class="ana"><span>Satış (KDV hariç)</span><b>' + satParaListe(h.para.kh) + '</b><small>' + h.satis.length + ' proforma satışa döndü</small></div>' +
       '<div><span>Satış (KDV dahil)</span><b>' + satParaListe(h.para.genel) + '</b></div>' +
+      '<div><span>Satılan ürün</span><b>' + Object.keys(h.urun).reduce(function (a, k) { return a + h.urun[k].adet; }, 0) + ' adet</b><small>' + Object.keys(h.urun).length + ' çeşit ürün</small></div>' +
       '<div><span>Verilen teklif</span><b>' + h.teklif.length + '</b><small>dönemde hazırlanan proforma</small></div>' +
       '<div><span>Satışa dönüşüm</span><b>%' + donus + '</b><small>' + h.donusen + ' / ' + h.teklif.length + ' teklif</small></div>' +
       '<div><span>Ortalama satış</span><b>' + satParaListe(ort) + '</b><small>KDV hariç</small></div></div>' +
@@ -5508,7 +5509,7 @@
       '<div class="satGrafik">' + h.donemler.map(function (k) { var v = satAnaPara(h.donem[k]); return '<div class="c" title="' + esc(satDonemAd(k, h.tur) + ': ' + satParaListe(h.donem[k])) + '">' + (v ? '<em>' + (v >= 1000 ? Math.round(v / 1000) + 'B' : Math.round(v)) + '</em>' : '') + '<i style="height:' + (max ? Math.max(1, v / max * 140) : 1) + 'px"></i></div>'; }).join('') + '</div>' +
       '<div class="satGrafikEt">' + h.donemler.map(function (k) { return '<span>' + esc(satDonemAd(k, h.tur)) + '</span>'; }).join('') + '</div>' +
       '<div class="satRapIki">' +
-      tablo('Satış temsilcisi', sirala(h.tem), [['Temsilci', function (x) { return esc(x.ad); }], ['Teklif', function (x) { return x.teklif; }, 1], ['Satış', function (x) { return x.adet; }, 1], ['Tutar (KDV hariç)', function (x) { return satParaListe(x.tutar); }, 1]]) +
+      tablo('Satış temsilcisi', sirala(h.tem), [['Temsilci', function (x) { return '<span class="fislink" title="Bu temsilciye göre filtrele" onclick="satRapFiltreKoy(\'tem\',\'' + esc(x.ad).replace(/'/g, '') + '\')">' + esc(x.ad) + '</span>'; }], ['Teklif', function (x) { return x.teklif; }, 1], ['Satış', function (x) { return x.adet; }, 1], ['Ürün adedi', function (x) { return x.urunAdet || 0; }, 1], ['Çeşit', function (x) { return Object.keys(x.cesitler || {}).length; }, 1], ['Tutar (KDV hariç)', function (x) { return satParaListe(x.tutar); }, 1]]) +
       tablo('Müşteriler (ilk 15)', sirala(h.mus).slice(0, 15), [['Müşteri', function (x) { return esc(x.ad); }], ['Satış', function (x) { return x.adet; }, 1], ['Tutar (KDV hariç)', function (x) { return satParaListe(x.tutar); }, 1]]) +
       '</div>' +
       tablo('Ürünler (ilk 20)', sirala(h.urun).slice(0, 20), [['Stok kodu', function (x) { return '<b>' + esc(x.kod) + '</b>'; }], ['Ürün', function (x) { return esc(x.ad); }], ['Adet', function (x) { return x.adet; }, 1], ['Tutar (KDV hariç)', function (x) { return satParaListe(x.tutar); }, 1]]) +
@@ -5526,10 +5527,11 @@
       sayfaEkle(wb, 'Satış Kalemleri', ['Satış tarihi', 'Proforma no', 'Müşteri', 'Temsilci', 'Stok kodu', 'Ürün', 'Adet', 'Birim fiyat', 'Satır isk. %', 'Genel isk. %', 'Net tutar (KDV hariç)', 'KDV %', 'Para'], k, [12, 11, 30, 16, 20, 34, 7, 12, 10, 10, 16, 7, 6]);
       var ozet = function (o) { return Object.keys(o).map(function (p) { return p + ' ' + r2(o[p]); }).join(' / '); };
       sayfaEkle(wb, 'Dönemler', ['Dönem', 'Satış (KDV hariç)'], h.donemler.map(function (x) { return [satDonemAd(x, h.tur), ozet(h.donem[x] || {})]; }), [16, 30]);
-      sayfaEkle(wb, 'Temsilciler', ['Temsilci', 'Teklif', 'Satış', 'Tutar (KDV hariç)'], Object.keys(h.tem).map(function (x) { var t = h.tem[x]; return [t.ad, t.teklif, t.adet, ozet(t.tutar)]; }), [22, 8, 8, 28]);
+      sayfaEkle(wb, 'Temsilciler', ['Temsilci', 'Teklif', 'Satış', 'Ürün adedi', 'Çeşit', 'Tutar (KDV hariç)'], Object.keys(h.tem).map(function (x) { var t = h.tem[x]; return [t.ad, t.teklif, t.adet, t.urunAdet || 0, Object.keys(t.cesitler || {}).length, ozet(t.tutar)]; }), [22, 8, 8, 11, 8, 28]);
+      if (satRapFiltreMetni()) sayfaEkle(wb, 'Filtre', ['Uygulanan filtre'], [[satRapFiltreMetni()]], [60]);
       sayfaEkle(wb, 'Müşteriler', ['Müşteri', 'Satış', 'Tutar (KDV hariç)'], Object.keys(h.mus).map(function (x) { var t = h.mus[x]; return [t.ad, t.adet, ozet(t.tutar)]; }), [36, 8, 28]);
       sayfaEkle(wb, 'Ürünler', ['Stok kodu', 'Ürün', 'Adet', 'Tutar (KDV hariç)'], Object.keys(h.urun).map(function (x) { var t = h.urun[x]; return [t.kod, t.ad, t.adet, ozet(t.tutar)]; }), [22, 36, 8, 28]);
-      XLSX.writeFile(wb, 'Satis_Raporu_' + R.bas + '_' + R.bit + '.xlsx');
+      XLSX.writeFile(wb, 'Satis_Raporu_' + (sat.rapF && sat.rapF.tem ? sat.rapF.tem.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]+/g, '_') + '_' : '') + R.bas + '_' + R.bit + '.xlsx');
     }).catch(function (e) { alert(e.message); });
   }
 
@@ -5883,6 +5885,52 @@
   };
 </script>
 <script>
+  /* ===== Satış raporu filtresi ===== */
+  sat.rapF = { tem: '', mus: '', urun: '' };
+  function satRapFiltreMetni() {
+    var f = sat.rapF, l = [];
+    if (f.tem) l.push('Temsilci: ' + f.tem); if (f.mus) l.push('Müşteri: ' + f.mus); if (f.urun) l.push('Ürün: ' + f.urun);
+    return l.join(' · ');
+  }
+  function satRapUrunUyar(x, a) { return !a || String(x.kod + ' ' + (x.ad || '')).toLocaleUpperCase('tr').indexOf(a) >= 0; }
+  // filtre uygulanmış proforma listesi; ürün filtresinde yalnız eşleşen satırlar kalır ve toplamlar o satırlardan yeniden hesaplanır
+  function satRapFiltrele(l) {
+    var f = sat.rapF, a = (f.urun || '').trim().toLocaleUpperCase('tr');
+    return l.filter(function (p) { return (!f.tem || p.hazirlayan === f.tem) && (!f.mus || p.musteri.unvan === f.mus); }).map(function (p) {
+      if (!a) return p;
+      var sat2 = p.satirlar.filter(function (x) { return satRapUrunUyar(x, a); }); if (!sat2.length) return null;
+      var kh = 0, genel = 0; sat2.forEach(function (x) { var n = satSatirNet(p, x); kh += n; genel += n * (1 + (Number(x.kdv) || 0) / 100); });
+      return Object.assign({}, p, { satirlar: sat2, toplam: Object.assign({}, p.toplam, { kdvHaric: Math.round(kh * 100) / 100, genel: Math.round(genel * 100) / 100 }) });
+    }).filter(Boolean);
+  }
+  var satRaporHesapF = satRaporHesap;
+  satRaporHesap = function () {
+    var R = sat.rapor, tam = R.l; R.l = satRapFiltrele(tam);
+    try { return satRaporHesapF.apply(this, arguments); } finally { R.l = tam; }
+  };
+  function satRapFiltreCiz() {
+    var R = sat.rapor, k = el('satRapFiltre'); if (!R) { k.classList.add('gizli'); return; }
+    var tem = {}, mus = {}; R.l.forEach(function (p) { tem[p.hazirlayan] = 1; mus[p.musteri.unvan] = 1; });
+    var f = sat.rapF; if (f.tem && !tem[f.tem]) tem[f.tem] = 1; if (f.mus && !mus[f.mus]) mus[f.mus] = 1;
+    var sec = function (id, ad, o, v) { return '<div><label>' + ad + '</label><select id="' + id + '" onchange="satRapFiltreOku()"><option value="">Tümü</option>' + Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'tr'); }).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>'; };
+    k.innerHTML = sec('satRfTem', 'Satış temsilcisi', tem, f.tem) + sec('satRfMus', 'Müşteri', mus, f.mus) +
+      '<div><label>Ürün (kod / ad)</label><input type="text" id="satRfUrun" value="' + esc(f.urun) + '" placeholder="Örn. AGF-120" oninput="clearTimeout(window._satRfT);window._satRfT=setTimeout(satRapFiltreOku,350)"></div>' +
+      '<button class="btn ikincil" type="button" onclick="satRapFiltreTemizle()">Temizle</button>' +
+      (satRapFiltreMetni() ? '<div class="ozet">Filtre: ' + esc(satRapFiltreMetni()) + ' — kartlar, grafik, tablolar ve Excel bu filtreye göre</div>' : '');
+    k.classList.remove('gizli');
+  }
+  function satRapFiltreOku() {
+    sat.rapF = { tem: el('satRfTem').value, mus: el('satRfMus').value, urun: el('satRfUrun').value.trim() };
+    var odak = document.activeElement && document.activeElement.id, pos = odak === 'satRfUrun' ? el('satRfUrun').selectionStart : null;
+    satRaporCiz();
+    if (odak === 'satRfUrun') { var i = el('satRfUrun'); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+  function satRapFiltreKoy(alan, deger) { sat.rapF[alan] = deger; satRaporCiz(); window.scrollTo({ top: el('satRapFiltre').getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }); }
+  function satRapFiltreTemizle() { sat.rapF = { tem: '', mus: '', urun: '' }; satRaporCiz(); }
+  var satRaporCizF = satRaporCiz;
+  satRaporCiz = function () { var x = satRaporCizF.apply(this, arguments); satRapFiltreCiz(); return x; };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -5966,9 +6014,16 @@
   #satWaPanel .btn { margin: 6px 0 0; }
   .satSilBtn { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 2px 4px; margin-top: 2px; opacity: .65; }
   .satSilBtn:hover { opacity: 1; }
+
+  .satRapFiltre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; background: #f5f7fc; border: 1px solid #e1e6ef; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .satRapFiltre label { font-size: 12px; margin: 0 0 3px; }
+  .satRapFiltre select, .satRapFiltre input { margin: 0; }
+  .satRapFiltre .btn { margin: 0; padding: 10px 14px; white-space: nowrap; }
+  .satRapFiltre .ozet { grid-column: 1 / -1; font-size: 12px; color: #1f3f8f; font-weight: 600; }
+  @media (max-width: 760px) { .satRapFiltre { grid-template-columns: 1fr; } }
 </style>
 <script>
-  var UYG_SURUM = '20261207174715';
+  var UYG_SURUM = '20261207175110';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
