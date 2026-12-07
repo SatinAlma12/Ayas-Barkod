@@ -738,6 +738,8 @@
   .svGarSorun { font-size: 12px; color: #8a5a00; margin-top: 2px; }
   .svGarIci td { background: #f1f8f2; }
   .svGarEtiket { display: inline-block; font-size: 12px; color: #2e7d32; font-weight: 600; }
+  .svBolDisi { border-top: 1px dashed #f3c47a; margin-top: 8px; padding-top: 4px; }
+  .svBolDisi label { color: #b26a00; }
   .svGarNot { font-size: 13px; background: #fff4e5; border: 1px solid #f3c47a; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
 </style>
 </head>
@@ -2675,10 +2677,15 @@
     if (x.urun != null && k.urunler[x.urun] && k.urunler[x.urun].garanti) return k.urunler[x.urun].garanti;
     return k.garanti === 'GARANTİ İÇİ' ? 'İÇİ' : 'DIŞI';
   }
-  function svKalemAdi(k, x) { return (x.kod && k.urunler.length > 1 ? '<b>' + esc(x.kod) + '</b> · ' : '') + esc(x.islem); }
+  function svUrunEtiket(k, i) {
+    var u = k.urunler[i]; if (!u) return '';
+    var cift = k.urunler.filter(function (z) { return z.kod === u.kod; }).length > 1;
+    return '<b>' + esc(u.kod) + '</b>' + (cift ? ' <small>(' + u.adet + ' adet, g. ' + (u.garanti === 'DIŞI' ? 'dışı' : 'içi') + ')</small>' : '');
+  }
+  function svKalemAdi(k, x) { return (x.kod && k.urunler.length > 1 ? (x.urun != null ? svUrunEtiket(k, x.urun) : '<b>' + esc(x.kod) + '</b>') + ' · ' : '') + esc(x.islem); }
   function svOnarilmadanNot(k) {
     var l = (k.urunler || []).filter(function (u) { return u.onarilmadan; });
-    return l.length && !k.onarilmadan ? '<div class="svGarNot">Müşteri garanti dışı onarımı onaylamadı — <b>onarılmadan</b> dönecek: ' + l.map(function (u) { return esc(u.kod); }).join(', ') + '. Garanti içi ürünler onarılır.</div>' : '';
+    return l.length && !k.onarilmadan ? '<div class="svGarNot">Müşteri garanti dışı onarımı onaylamadı — <b>onarılmadan</b> dönecek: ' + l.map(function (u) { return u.adet + '× ' + esc(u.kod); }).join(', ') + '. Garanti içi ürünler onarılır.</div>' : '';
   }
   function svTeklifTablo(k) {
     if (!k.kalemler || !k.kalemler.length) return k.ucret || k.teshis ? '<div style="font-size:13px">' + (k.ucret ? 'Teklif: <b>' + esc(k.ucret) + '</b> · ' : '') + esc(k.teshis || '') + '</div>' : '';
@@ -2698,19 +2705,31 @@
       (k.temsilci ? '<div style="font-size:12px;color:#666">Satış temsilcisi: ' + esc(k.temsilci) + '</div>' : '');
   }
   function svTeshisHtml(k, not) {
-    var cok = k.urunler.length > 1;
+    var cok = k.urunler.length > 1 || k.urunler.some(function (u) { return Number(u.adet) > 1; });
     return '<div class="bolumBaslik">Sıradaki adım: montaj teşhis</div>' +
-      (cok ? '<div style="font-size:13px;color:#5b6475;margin-bottom:6px">Her ürün için garanti durumunu ve o ürünün sorunlarını ayrı girin. Garanti dışı ürünün işlemleri satışa fiyatlandırmaya gider; garanti içi ürünler ücretsiz onarılır.</div>' : '') +
+      (cok ? '<div style="font-size:13px;color:#5b6475;margin-bottom:6px">Her ürün için garanti durumunu ve sorunlarını ayrı girin. Aynı üründen birden fazla adet varsa ve bir kısmı garanti dışıysa <b>KISMİ</b> seçip garanti dışı adedi yazın. Garanti dışı kısmın işlemleri satışa fiyatlandırmaya gider; garanti içi kısım ücretsiz onarılır.</div>' : '') +
       k.urunler.map(function (u, i) {
-        return '<div class="svGarKart">' + (cok ? '<div class="svGarUrun"><b>' + esc(u.kod) + '</b> × ' + u.adet + (u.ad ? ' <small>' + esc(u.ad) + '</small>' : '') + (u.sorun ? '<div class="svGarSorun">Bildirilen: ' + esc(u.sorun) + '</div>' : '') + '</div>' : '') +
+        var n = Number(u.adet) || 1;
+        return '<div class="svGarKart">' + (cok ? '<div class="svGarUrun"><b>' + esc(u.kod) + '</b> × ' + n + (u.ad ? ' <small>' + esc(u.ad) + '</small>' : '') + (u.sorun ? '<div class="svGarSorun">Bildirilen: ' + esc(u.sorun) + '</div>' : '') + '</div>' : '') +
           '<label>Garanti</label><div class="seg" id="svGaranti' + i + '"></div>' +
-          '<label>' + (cok ? 'Bu üründe tespit edilen sorunlar / işlemler' : 'Tespit edilen sorunlar / yapılacak işlemler (her biri ayrı satır)') + '</label><div class="svKalemKutu" id="svKalemler' + i + '"></div>' +
-          '<button class="btn ikincil" type="button" onclick="svKalemEkle(\'\',\'svKalemler' + i + '\')">+ Sorun / işlem ekle</button></div>';
+          (n > 1 ? '<div id="svBol' + i + '" class="gizli"><label>Garanti dışı adet (toplam ' + n + ' adet)</label><input type="number" id="svBolAdet' + i + '" min="1" max="' + (n - 1) + '" step="1" value="1" inputmode="numeric" oninput="svBolYaz(' + i + ',' + n + ')"></div>' : '') +
+          '<label id="svKalemEt' + i + '">' + (cok ? 'Bu üründe tespit edilen sorunlar / işlemler' : 'Tespit edilen sorunlar / yapılacak işlemler (her biri ayrı satır)') + '</label><div class="svKalemKutu" id="svKalemler' + i + '"></div>' +
+          '<button class="btn ikincil" type="button" onclick="svKalemEkle(\'\',\'svKalemler' + i + '\')">+ Sorun / işlem ekle</button>' +
+          (n > 1 ? '<div id="svBolD' + i + '" class="gizli svBolDisi"><label id="svKalemEtD' + i + '">Garanti DIŞI kısmın sorunları / işlemleri</label><div class="svKalemKutu" id="svKalemlerD' + i + '"></div>' +
+            '<button class="btn ikincil" type="button" onclick="svKalemEkle(\'\',\'svKalemlerD' + i + '\')">+ Garanti dışı işlem ekle</button></div>' : '') +
+          '</div>';
       }).join('') + not +
       '<button class="btn" id="svTeshisBtn" onclick="svAdim(\'teshis\')">Teşhisi kaydet</button>';
   }
+  function svBolYaz(i, n) {
+    var g = segDeger('svGaranti' + i), kis = g === 'KISMİ', m = Number((el('svBolAdet' + i) || {}).value) || 0;
+    if (el('svBol' + i)) { el('svBol' + i).classList.toggle('gizli', !kis); el('svBolD' + i).classList.toggle('gizli', !kis); }
+    el('svKalemEt' + i).textContent = kis ? 'Garanti İÇİ kısmın sorunları / işlemleri (' + Math.max(n - m, 0) + ' adet)' : 'Bu üründe tespit edilen sorunlar / işlemler';
+    if (el('svKalemEtD' + i)) el('svKalemEtD' + i).textContent = 'Garanti DIŞI kısmın sorunları / işlemleri (' + m + ' adet)';
+  }
   function svTeshisBtnYaz(k) {
     var g = k.urunler.map(function (u, i) { return el('svGaranti' + i) ? segDeger('svGaranti' + i) : ''; });
+    if (g.indexOf('KISMİ') >= 0) g = g.concat(['İÇİ', 'DIŞI']);
     el('svTeshisBtn').textContent = g.indexOf('DIŞI') >= 0 ? (g.indexOf('İÇİ') >= 0 ? 'Kaydet (garanti dışı kısım fiyatlandırmaya gider)' : 'Satış temsilcisine gönder (fiyatlandırma)') : 'Teşhisi kaydet (onarıma geç)';
   }
   function svKalemEkle(deger, kutuId) {
@@ -2733,12 +2752,15 @@
   }
   function svAdimKur(k) {
     if (el('svGaranti0')) {
-      k.urunler.forEach(function (u, i) { segKur('svGaranti' + i, ['İÇİ', 'DIŞI'], u.garanti || (k.garanti === 'GARANTİ DIŞI' ? 'DIŞI' : ''), function () { svTeshisBtnYaz(k); }); });
+      k.urunler.forEach(function (u, i) {
+        var n = Number(u.adet) || 1;
+        segKur('svGaranti' + i, n > 1 ? ['İÇİ', 'DIŞI', 'KISMİ'] : ['İÇİ', 'DIŞI'], u.garanti || (k.garanti === 'GARANTİ DIŞI' ? 'DIŞI' : ''), function () { if (n > 1) svBolYaz(i, n); svTeshisBtnYaz(k); });
+      });
       svTeshisBtnYaz(k);
     }
     if (el('svKalemler0')) {
       if (!el('svSorunListe2')) { var dl = document.createElement('datalist'); dl.id = 'svSorunListe2'; dl.innerHTML = SV_SORUN.filter(function (x) { return x !== 'Diğer'; }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); document.body.appendChild(dl); }
-      k.urunler.forEach(function (u, i) { svKalemEkle('', 'svKalemler' + i); });
+      k.urunler.forEach(function (u, i) { svKalemEkle('', 'svKalemler' + i); if (el('svKalemlerD' + i)) svKalemEkle('', 'svKalemlerD' + i); });
     }
   }
   function svAdim(adim, ek) {
@@ -2748,17 +2770,24 @@
     var istek = Object.assign({ islem: 'servisAdim', formNo: k.formNo, adim: adim, okutan: okutan || 'Belirtilmedi', not: v('svNot') }, ek || {});
     if (adim === 'teshis') {
       istek.urunGaranti = k.urunler.map(function (u, i) { return segDeger('svGaranti' + i); });
+      istek.urunBol = k.urunler.map(function (u, i) { return istek.urunGaranti[i] === 'KISMİ' ? Number(el('svBolAdet' + i).value) : 0; });
       istek.kalemler = [];
-      k.urunler.forEach(function (u, i) {
-        Array.prototype.forEach.call(document.querySelectorAll('#svKalemler' + i + ' .svKalemSatir'), function (r) {
+      var topla = function (kutu, i, kisim) {
+        Array.prototype.forEach.call(document.querySelectorAll('#' + kutu + ' .svKalemSatir'), function (r) {
           var t = r.querySelector('.svKalemIslem').value.trim();
-          if (t) istek.kalemler.push({ islem: t, adet: Number(r.querySelector('.svKalemAdet').value) || 1, urun: i });
+          if (t) istek.kalemler.push({ islem: t, adet: Number(r.querySelector('.svKalemAdet').value) || 1, urun: i, kisim: kisim });
         });
+      };
+      k.urunler.forEach(function (u, i) {
+        var g = istek.urunGaranti[i];
+        topla('svKalemler' + i, i, g === 'KISMİ' ? 'İÇİ' : g);
+        if (g === 'KISMİ') topla('svKalemlerD' + i, i, 'DIŞI');
       });
       var cokU = k.urunler.length > 1;
       var eksG = k.urunler.filter(function (u, i) { return !istek.urunGaranti[i]; }).map(function (u) { return u.kod; });
-      var eksK = k.urunler.filter(function (u, i) { return istek.urunGaranti[i] === 'DIŞI' && !istek.kalemler.some(function (x) { return x.urun === i; }); }).map(function (u) { return u.kod; });
-      var h = eksG.length ? (cokU ? eksG.join(', ') + ' için garanti içi / dışı seçin.' : 'Garanti içi / dışı seçin.') : !istek.kalemler.length ? 'En az bir sorun / işlem yazın.' : eksK.length ? eksK.join(', ') + ' garanti dışı: fiyatlandırılacak sorunu / işlemi yazın.' : '';
+      var bolH = k.urunler.filter(function (u, i) { var m = istek.urunBol[i]; return istek.urunGaranti[i] === 'KISMİ' && !(m >= 1 && m < Number(u.adet) && Math.floor(m) === m); }).map(function (u) { return u.kod + ' için garanti dışı adet 1 ile ' + (u.adet - 1) + ' arasında olmalı.'; });
+      var eksK = k.urunler.filter(function (u, i) { var g = istek.urunGaranti[i]; return (g === 'DIŞI' || g === 'KISMİ') && !istek.kalemler.some(function (x) { return x.urun === i && x.kisim === 'DIŞI'; }); }).map(function (u) { return u.kod; });
+      var h = eksG.length ? (cokU ? eksG.join(', ') + ' için garanti içi / dışı seçin.' : 'Garanti içi / dışı seçin.') : bolH.length ? bolH[0] : !istek.kalemler.length ? 'En az bir sorun / işlem yazın.' : eksK.length ? eksK.join(', ') + ' garanti dışı kısmı: fiyatlandırılacak sorunu / işlemi yazın.' : '';
       if (h) { m.className = 'mesaj hata'; m.textContent = h; return; }
     }
     if (adim === 'fiyat') {
@@ -5707,7 +5736,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261207163845';
+  var UYG_SURUM = '20261207164726';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
