@@ -5567,13 +5567,14 @@
     });
   }
   function satResimGonder() {
-    var l = sat.resimSecim || [], i = 0, hata = 0; if (!l.length) return;
+    var l = sat.resimSecim || [], i = 0, hata = 0, ilkHata = ''; if (!l.length) return;
     el('satResimBtn').disabled = true;
     var sonraki = function () {
-      if (i >= l.length) { el('satResimIlerleme').textContent = '✓ Bitti: ' + (l.length - hata) + ' resim yüklendi' + (hata ? ', ' + hata + ' hata' : ''); sat.resimSecim = null; sat.resim = {}; satVeriYukle(); return; }
+      if (i >= l.length) { var izin = /permission|izin|DriveApp|yetki|authoriz/i.test(ilkHata);
+        el('satResimIlerleme').innerHTML = (hata === l.length ? '✗ ' : '✓ ') + 'Bitti: ' + (l.length - hata) + ' resim yüklendi' + (hata ? ', ' + hata + ' hata<br><span style="color:#a8221a;font-weight:500">Hata: ' + esc(ilkHata) + '</span>' + (izin ? '<br><span style="color:#7a4d00;font-weight:500">Google Drive izni verilmemiş. Apps Script\'te üstteki işlev listesinden <b>driveIzniVer</b> seçip ▶ Çalıştır\'a basın, çıkan pencerede izin verin; sonra resimleri yeniden yükleyin.</span>' : '') : ''); sat.resimSecim = null; sat.resim = {}; satVeriYukle(); return; }
       var x = l[i++]; el('satResimIlerleme').textContent = 'Yükleniyor ' + i + ' / ' + l.length + ' · ' + x.kod;
       satResimKucult(x.f).then(function (u) { return satPost({ islem: 'satisResimYukle', kod: x.kod, veri: u.split(',')[1] }); })
-        .catch(function () { hata++; }).then(sonraki);
+        .catch(function (e) { hata++; if (!ilkHata) ilkHata = e.message || String(e); }).then(sonraki);
     };
     sonraki();
   }
@@ -5651,7 +5652,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261207140403';
+  var UYG_SURUM = '20261207141433';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
