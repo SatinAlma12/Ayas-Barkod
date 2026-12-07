@@ -4585,14 +4585,19 @@
       }).join('') : '<div class="bos">Bu seçimde sipariş yok.</div>';
   }
   function etUyari(t, tip) { var u = el('etmUyari'); u.innerHTML = t; u.className = 'etUyari ' + (tip || 'k') + (t ? '' : ' gizli'); }
+  function etDigerMetin(x) {
+    var d = (etVeri && etVeri.diger) || {}, l = [];
+    [x.kod].concat(x.esdeger || []).forEach(function (k) { var o = d[k] || {}; Object.keys(o).forEach(function (y) { l.push(k + ': ' + y + ' ' + o[y]); }); });
+    return l.length ? ' Diğer depolarda: ' + l.join(' · ') : ' Başka depoda da stok yok.';
+  }
   function etSiparis(sira) {
     var x = etVeri.satirlar.filter(function (y) { return y.sira === sira; })[0]; if (!x) return;
-    etAcik = x; etSayac = 0;
+    etAcik = x; etSayac = 0; x.okunanKod = '';
     el('etmAd').textContent = x.musteri; el('etmAlt').textContent = etGunYaz(x.gun) + ' · ' + x.pazaryeri + (x.kargo ? ' · ' + x.kargo : '');
     el('etmKod').textContent = x.kod || x.sku; el('etmUrunAd').textContent = x.ad || '';
     el('etmSku').textContent = 'Excel SKU: ' + x.sku;
     var st = (etVeri.stok || {})[x.kod] || 0, ok = x.durum === 'BEKLİYOR';
-    el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'E-TİCARET deposundan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : 'E-TİCARET stok: ' + st + (st < x.adet ? ' — siparişe yetmiyor (' + x.adet + ' gerekiyor). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' : '');
+    el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'E-TİCARET deposundan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : 'E-TİCARET stok: ' + st + (st < x.adet ? ' — siparişe yetmiyor (' + x.adet + ' gerekiyor). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' + etDigerMetin(x) : '') + ((x.esdeger || []).length ? ' · Eşdeğer çeşit de okutulabilir: ' + x.esdeger.join(', ') : '');
     el('etmStok').className = 'etStok' + (ok && st < x.adet ? ' az' : '');
     el('etmOkut').classList.toggle('gizli', !ok || !yetkiVar('okut_cikis') || st < x.adet);   // stok yetmiyorsa okutma açılmaz (önce transfer)
     etUyari(x.durum === 'KAPALI' ? 'Bu sipariş kapalı' + (x.not ? ' (' + esc(x.not) + ')' : '') + '. Kendi içinizde ayrıca çözülecek.' : '', 'k');
@@ -4642,21 +4647,24 @@
     if (!x || !metin || x.durum !== 'BEKLİYOR') return;
     var u = bul(metin) || spUrunBul(metin);
     if (!u) { sinyal(false); etUyari('⛔ Ürün bulunamadı: <b>' + esc(metin) + '</b>', 'k'); el('etmGir').focus(); return; }
-    if (u.kod !== x.kod) {
+    var esd = (x.esdeger || []).indexOf(u.kod) >= 0;
+    if (u.kod !== x.kod && !esd) {
       sinyal(false);
-      etUyari('<b>⛔ YANLIŞ ÜRÜN — okutulmadı</b><br>Okutulan: <b>' + esc(u.kod) + '</b><br><small>' + esc(u.ad) + '</small><br>Bu siparişte: <b>' + esc(x.kod) + '</b><br><small>' + esc(x.ad) + '</small>', 'k');
+      etUyari('<b>⛔ YANLIŞ ÜRÜN — okutulmadı</b><br>Okutulan: <b>' + esc(u.kod) + '</b><br><small>' + esc(u.ad) + '</small><br>Bu siparişte: <b>' + esc(x.kod) + '</b><br><small>' + esc(x.ad) + '</small>' + ((x.esdeger || []).length ? '<br><small>Eşdeğer (aynı yön): ' + esc(x.esdeger.join(', ')) + '</small>' : ''), 'k');
       el('etmGir').focus(); return;
     }
+    if (esd) { if (etSayac && x.okunanKod && x.okunanKod !== u.kod) { sinyal(false); etUyari('⛔ Aynı siparişte iki farklı çeşit okutulamaz. Önce okuttuğunuz <b>' + esc(x.okunanKod) + '</b> çeşidinden devam edin.', 'k'); el('etmGir').focus(); return; } }
+    x.okunanKod = u.kod;
     etSayac++; sinyal(true); etSayGoster();
     if (etSayac < x.adet) { etUyari('✓ Doğru ürün — ' + etSayac + ' / ' + x.adet + '. Sıradakini okutun.', 'y'); el('etmGir').focus(); return; }
     etUyari('✓ Doğru ürün — kaydediliyor…', 'y'); el('etmOkut').classList.add('gizli');
-    api('POST', { pin: durum.pin, islem: 'eticTamamla', gun: x.gun, sira: x.sira, kod: x.kod, adet: x.adet })
+    api('POST', { pin: durum.pin, islem: 'eticTamamla', gun: x.gun, sira: x.sira, kod: x.okunanKod || x.kod, adet: x.adet })
       .then(function (j) {
         x.durum = 'HAZIR'; x.fis = j.sonuc.fisNo; etSayGoster();
         etUyari('<b>✓ Sipariş hazır</b> — ' + x.adet + ' adet E-TİCARET\'ten düşüldü (' + esc(j.sonuc.fisNo) + ')', 'y');
         panelZaman = 0; etCiz(); setTimeout(function () { if (etAcik === x) etKapat(); etYukle(); }, 1300);
       })
-      .catch(function (e) { etSayac = 0; etSayGoster(); el('etmOkut').classList.remove('gizli'); sinyal(false); etUyari('Kaydedilemedi: ' + esc(e.message), 'k'); });
+      .catch(function (e) { etSayac = 0; x.okunanKod = ''; etSayGoster(); el('etmOkut').classList.remove('gizli'); sinyal(false); etUyari('Kaydedilemedi: ' + esc(e.message), 'k'); });
   }
   function etDurum(d) {
     var x = etAcik; if (!x) return;
@@ -5652,7 +5660,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261207153857';
+  var UYG_SURUM = '20261207155043';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
