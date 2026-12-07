@@ -5314,7 +5314,7 @@
     if (ok) h += '<button class="btn" onclick="satKaydet()">💾 ' + (sat.no ? 'Kaydet (' + esc(sat.no) + ')' : 'Kaydet') + '</button>';
     h += '<button class="btn yesil" onclick="satYazdir()">🖨 Proforma yazdır / PDF</button>';
     h += '<button class="btn satWaBtn" onclick="satWhatsapp()">' + SAT_WA_IKON + ' WhatsApp ile gönder (PDF)</button><div id="satWaPanel" class="gizli"></div>';
-    if (sat.no && sat.durum === 'TEKLİF') h += '<button class="btn ikincil" onclick="satDurumDegis(\'SATIŞ\')">✓ Satışa çevir (sipariş onaylandı)</button><button class="btn ikincil" style="color:#a8221a" onclick="satDurumDegis(\'İPTAL\')">İptal et</button>';
+    if (sat.no && sat.durum === 'TEKLİF') h += '<button class="btn ikincil" onclick="satDurumDegis(\'SATIŞ\')">✓ Müşteri onayladı → satış (stok etkilenmez)</button><button class="btn ikincil" style="color:#a8221a" onclick="satDurumDegis(\'İPTAL\')">İptal et</button>';
     if (sat.no && sat.durum !== 'TEKLİF' && (satYon() || sat.durum === 'İPTAL')) h += '<button class="btn ikincil" onclick="satDurumDegis(\'TEKLİF\')">Teklife geri al</button>';
     if (sat.no) h += '<button class="btn ikincil" onclick="satKopyala()">⧉ Kopyala (yeni proforma)</button>';
     if (sat.no && sat.durum !== 'SATIŞ') h += '<button class="btn ikincil" style="color:#a8221a" onclick="satSil(sat.no)">🗑 Teklifi sil</button>';
@@ -5345,7 +5345,7 @@
     }).catch(function (e) { satMsj('Kaydedilemedi: ' + e.message, 'hata'); throw e; });
   }
   function satDurumDegis(d) {
-    var ad = { 'SATIŞ': 'satışa çevrilsin (müşteri onayladı)', 'İPTAL': 'iptal edilsin', 'TEKLİF': 'teklife geri alınsın' }[d];
+    var ad = { 'SATIŞ': 'müşteri onayladı olarak SATIŞ\'a geçsin?\n\nSadece satış raporlarına yansır; depo stoğundan hiçbir şey düşmez. Malın çıkışı depoda okutularak yapılır.\n\nOnaylıyor musunuz', 'İPTAL': 'iptal edilsin', 'TEKLİF': 'teklife geri alınsın' }[d];
     var devam = function () {
       return satPost({ islem: 'proformaDurum', no: sat.no, durum: d }).then(function (j) { sat.durum = j.sonuc.durum; satProformaGuncelle(j.sonuc); satMsj(sat.no + ' → ' + sat.durum); satCiz(); })
         .catch(function (e) { satMsj(e.message, 'hata'); });
@@ -5968,7 +5968,7 @@
   .satSilBtn:hover { opacity: 1; }
 </style>
 <script>
-  var UYG_SURUM = '20261207171349';
+  var UYG_SURUM = '20261207174715';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
