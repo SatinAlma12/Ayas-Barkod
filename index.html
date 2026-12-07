@@ -5462,7 +5462,7 @@
   var SAT_ALAN = {
     fiyat: [['kod', 'Stok kodu', ['STOKKODU', 'URUNKODU', 'MALZEMEKODU', 'KOD', 'STOKKOD', 'SKU']], ['liste', 'Liste fiyatı', ['LISTEFIYATI', 'LISTE', 'DOLARFIYAT', 'USDFIYAT', 'SATISFIYATI', 'BIRIMFIYAT', 'FIYAT']], ['web', 'Web fiyatı (₺)', ['WEBFIYATI', 'WEB', 'TLFIYAT', 'PERAKENDE']], ['kdv', 'KDV %', ['KDVORANI', 'KDV']]],
     urun: [['kod', 'Stok kodu', ['STOKKODU', 'URUNKODU', 'MALZEMEKODU', 'KOD', 'STOKKOD', 'SKU']], ['ad', 'Ürün adı', ['URUNADI', 'STOKADI', 'MALZEMEADI', 'URUNISMI', 'ADI', 'AD', 'URUN', 'TANIM']], ['birim', 'Birim', ['BIRIM', 'OLCUBIRIMI']], ['aciklama', 'Açıklama', ['ACIKLAMA', 'OZELLIK', 'TEKNIKOZELLIK', 'DETAY']]],
-    musteri: [['unvan', 'Firma ünvanı', ['FIRMAUNVANI', 'UNVAN', 'UNVANI', 'CARIUNVAN', 'CARIADI', 'FIRMA', 'FIRMAADI', 'MUSTERI', 'MUSTERIADI']], ['yetkili', 'Yetkili', ['YETKILI', 'ILGILIKISI', 'ILGILI', 'YETKILIKISI']], ['telefon', 'Telefon', ['TELEFON', 'TEL', 'GSM', 'CEP', 'TELEFONNO']], ['eposta', 'E-posta', ['EPOSTA', 'EMAIL', 'MAIL', 'MAILADRESI']], ['adres', 'Adres', ['ADRES', 'ADRESI']], ['il', 'İl', ['IL', 'SEHIR', 'ILI']], ['vd', 'Vergi dairesi', ['VERGIDAIRESI', 'VD', 'VDAIRESI']], ['vkn', 'Vergi no', ['VERGINO', 'VERGINUMARASI', 'VKN', 'TCKN', 'VERGIKIMLIKNO', 'TCKIMLIKNO']]]
+    musteri: [['unvan', 'Firma ünvanı', ['FIRMAUNVANI', 'CARIISMI', 'CARIISIM', 'UNVAN', 'UNVANI', 'CARIUNVAN', 'CARIADI', 'FIRMA', 'FIRMAADI', 'MUSTERI', 'MUSTERIADI']], ['yetkili', 'Yetkili', ['YETKILI', 'ILGILIKISI', 'ILGILI', 'YETKILIKISI']], ['telefon', 'Telefon', ['TELEFON', 'TEL', 'GSM', 'CEP', 'TELEFONNO']], ['eposta', 'E-posta', ['EPOSTA', 'EMAIL', 'MAIL', 'MAILADRESI']], ['adres', 'Adres', ['ADRES', 'ADRESI']], ['il', 'İl', ['IL', 'SEHIR', 'ILI']], ['vd', 'Vergi dairesi', ['VERGIDAIRESI', 'VD', 'VDAIRESI']], ['vkn', 'Vergi no', ['VERGINO', 'VERGINUMARASI', 'VKN', 'TCKN', 'VERGIKIMLIKNO', 'TCKIMLIKNO']]]
   };
   function satBaslikNorm(t) { return String(t == null ? '' : t).toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/[^A-Z0-9]/g, ''); }
   function satExcelSec(tur) { sat.excelTur = tur; var i = el('satExcelDosya'); i.value = ''; i.click(); }
@@ -5652,7 +5652,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261207141433';
+  var UYG_SURUM = '20261207153857';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
