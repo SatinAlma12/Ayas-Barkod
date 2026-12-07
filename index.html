@@ -2228,7 +2228,7 @@
   }
   function xlsSayim(wb, liste) {
     sayfaEkle(wb, 'Sayımlar', ['Tarih', 'Fiş No', 'Yer', 'Stok Kodu', 'Ürün Adı', 'Sistem Stoğu', 'Sayılan', 'Fark', 'Okutan', 'Not'],
-      liste.slice().reverse().map(function (s) { return [s.tarih, s.fis, s.yer, s.kod, s.ad, s.sistem, s.sayilan, s.fark, s.okutan, s.not]; }), [16, 15, 11, 18, 40, 12, 9, 7, 12, 25]);
+      liste.filter(function (x) { return !x.sayilmadi; }).reverse().concat(liste.filter(function (x) { return x.sayilmadi; })).map(function (s) { return [s.tarih, s.fis, s.yer, s.kod, s.ad, s.sistem, s.sayilan, s.fark, s.okutan, s.not]; }), [16, 15, 11, 18, 40, 12, 9, 7, 12, 25]);
   }
   function aralikAdi() { return ((el('tarihBas').value || 'ilk') + '_' + (el('tarihBit').value || 'son')).replace('ilk_son', 'tumu'); }
 
@@ -4888,7 +4888,7 @@
     xlsSayimSy(wb, liste);
     if (!r || !r.sayilmayan) return;
     var yerSec = el('sayimGorunum').value === 'sayilmayan' ? el('syYer').value : '';
-    var sayilanlar = (liste[0] && liste[0].birlesik) ? liste : sayimBirlestir(liste.slice());
+    var sayilanlar = (liste[0] && liste[0].birlesik) ? liste.filter(function (x) { return !x.sayilmadi; }) : sayimBirlestir(liste.slice());
     var sat = [], renk = [], ts = 0, tc = 0;
     sayilanlar.slice().sort(function (a, b) { return a.fark - b.fark || String(a.kod).localeCompare(b.kod); }).forEach(function (x) {
       var acilis = String(x.not || '').indexOf('AÇILIŞ SAYIMI') === 0;
@@ -5313,9 +5313,11 @@
     var h = '', ok = satDuzenlenebilir();
     if (ok) h += '<button class="btn" onclick="satKaydet()">💾 ' + (sat.no ? 'Kaydet (' + esc(sat.no) + ')' : 'Kaydet') + '</button>';
     h += '<button class="btn yesil" onclick="satYazdir()">🖨 Proforma yazdır / PDF</button>';
+    h += '<button class="btn satWaBtn" onclick="satWhatsapp()">' + SAT_WA_IKON + ' WhatsApp ile gönder (PDF)</button><div id="satWaPanel" class="gizli"></div>';
     if (sat.no && sat.durum === 'TEKLİF') h += '<button class="btn ikincil" onclick="satDurumDegis(\'SATIŞ\')">✓ Satışa çevir (sipariş onaylandı)</button><button class="btn ikincil" style="color:#a8221a" onclick="satDurumDegis(\'İPTAL\')">İptal et</button>';
     if (sat.no && sat.durum !== 'TEKLİF' && (satYon() || sat.durum === 'İPTAL')) h += '<button class="btn ikincil" onclick="satDurumDegis(\'TEKLİF\')">Teklife geri al</button>';
     if (sat.no) h += '<button class="btn ikincil" onclick="satKopyala()">⧉ Kopyala (yeni proforma)</button>';
+    if (sat.no && sat.durum !== 'SATIŞ') h += '<button class="btn ikincil" style="color:#a8221a" onclick="satSil(sat.no)">🗑 Teklifi sil</button>';
     h += '<button class="btn ikincil" onclick="satYeni()">+ Yeni / temizle</button>';
     el('satDug').innerHTML = h;
   }
@@ -5417,7 +5419,8 @@
     el('satListe').innerHTML = f.map(function (p) {
       return '<div class="satPrf" onclick="satProformaAc(\'' + esc(p.no) + '\')"><div><b>' + esc(p.no) + ' · ' + esc(p.musteri.unvan) + '</b><small>' + new Date(p.tarih).toLocaleDateString('tr-TR') + ' · ' + p.satirlar.length + ' kalem' +
         (satYon() ? ' · ' + esc(p.hazirlayan) : '') + (p.satisTarihi ? ' · satış ' + new Date(p.satisTarihi).toLocaleDateString('tr-TR') : '') + '</small></div>' +
-        '<div class="sag"><strong>' + satPara(p.toplam.genel, p.para) + '</strong><span class="satDurum ' + esc(p.durum) + '">' + esc(p.durum) + '</span></div></div>';
+        '<div class="sag"><strong>' + satPara(p.toplam.genel, p.para) + '</strong><span class="satDurum ' + esc(p.durum) + '">' + esc(p.durum) + '</span>' +
+        (p.durum !== 'SATIŞ' ? '<button class="satSilBtn" title="Teklifi sil" onclick="event.stopPropagation();satSil(\'' + esc(p.no) + '\')">🗑</button>' : '') + '</div></div>';
     }).join('') || '<div class="bos">' + (l.length ? 'Aramaya uyan proforma yok.' : 'Henüz proforma yok.') + '</div>';
   }
   function satProformaAc(no) {
@@ -5752,6 +5755,118 @@
   };
 </script>
 <script>
+  /* ===== Satış: proforma sil + WhatsApp PDF ===== */
+  var SAT_WA_IKON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 9.5c.3 1.6 1.9 3.4 3.6 4.2l1.2-1.1 2 .8-.4 1.6c-3 .4-6.6-2.8-7-5.9l1.6-.6.8 1.9z" fill="currentColor" stroke="none"/></svg>';
+  function satSil(no) {
+    var p = (sat.liste || []).filter(function (x) { return x.no === no; })[0];
+    if (!confirm(no + (p ? ' · ' + p.musteri.unvan : '') + '\n\nBu teklif silinsin mi? (Geri alınamaz; kaydı "Silinen Proformalar" sayfasında saklanır.)')) return;
+    satPost({ islem: 'proformaSil', no: no }).then(function () {
+      if (sat.liste) sat.liste = sat.liste.filter(function (x) { return x.no !== no; });
+      if (sat.no === no) { sat.kirli = false; satYeni(); satSekSec('liste'); }
+      if (el('satListe')) satListeCiz();
+      satMsj(no + ' silindi.', 'ok');
+    }).catch(function (e) { alert('Silinemedi: ' + e.message); });
+  }
+  // ---- PDF ----
+  var h2pYukleniyor = null;
+  function h2pHazir() {
+    if (window.html2pdf) return Promise.resolve();
+    if (!h2pYukleniyor) h2pYukleniyor = new Promise(function (coz, red) {
+      var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js';
+      sc.onload = coz; sc.onerror = function () { h2pYukleniyor = null; red(new Error('PDF kütüphanesi yüklenemedi (internet?)')); };
+      document.head.appendChild(sc);
+    });
+    return h2pYukleniyor;
+  }
+  function satPdfHtml() {   // yazdırma sayfasının HTML'ini alır, stilleri .prfPdf altına kapsüller
+    var html = '', w = { document: { open: function () {}, write: function (h) { html += h; }, close: function () {} } };
+    satYazdirIc(w);
+    var css = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+    var govde = (html.match(/<body>([\s\S]*?)<script>/) || [])[1] || '';
+    css = css.split('}').map(function (k) {
+      var i = k.indexOf('{'); if (i < 0) return '';
+      var sec = k.slice(0, i).trim(), ic = k.slice(i);
+      if (!sec || sec.charAt(0) === '@') return '';
+      return sec.split(',').map(function (x) { x = x.trim(); return x === 'body' ? '.prfPdf' : x === '*' ? '.prfPdf *' : '.prfPdf ' + x; }).join(',') + ic + '}';
+    }).join('');
+    return '<div class="prfPdf" style="width:718px;background:#fff"><style>' + css + '.prfPdf{font-family:Arial,Helvetica,sans-serif;color:#1b1f2a;font-size:12px}</style>' + govde + '</div>';
+  }
+  function satPdfOlustur() {
+    return h2pHazir().then(function () {
+      return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(satPdfHtml()).outputPdf('blob');
+    });
+  }
+  function satWaTel(t) {
+    var d = String(t || '').replace(/\D/g, ''); if (!d) return '';
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.charAt(0) === '0') d = '90' + d.slice(1); else if (d.length === 10) d = '90' + d;
+    return d;
+  }
+  var satWaDosya = null;
+  function satWhatsapp() {
+    if (!sat.satirlar.length) { satMsj('En az bir ürün ekleyin.', 'hata'); return; }
+    var once = (sat.kirli || !sat.no) && satDuzenlenebilir() ? satKaydet() : Promise.resolve();
+    var pan = el('satWaPanel'); pan.classList.remove('gizli'); pan.innerHTML = '⏳ PDF hazırlanıyor…';
+    once.then(function () { return satResimAl(sat.satirlar.map(function (x) { return x.kod; })); }).then(satPdfOlustur).then(function (blob) {
+      var m = satMusteriAl(), t = satHesap(), p = el('satPara').value;
+      var ad = ((sat.no || 'Proforma') + ' ' + (m.unvan || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + '.pdf';
+      var metin = 'Sayın ' + (m.yetkili || m.unvan || '') + ', ' + (sat.no || '') + ' numaralı proforma teklifimiz ektedir. Genel toplam: ' + satPara(t.genel, p) + '. İyi çalışmalar.';
+      satWaDosya = { blob: blob, ad: ad, metin: metin, tel: satWaTel(m.telefon) };
+      var dosya = null; try { dosya = new File([blob], ad, { type: 'application/pdf' }); } catch (e) {}
+      var paylas = !!(dosya && navigator.canShare && navigator.canShare({ files: [dosya] }));
+      pan.innerHTML = '<b>PDF hazır ✓</b> ' + esc(ad) + ' · ' + Math.round(blob.size / 1024) + ' KB<br>' +
+        (paylas ? '<button class="btn satWaBtn" onclick="satWaPaylas()">' + SAT_WA_IKON + ' Gönder — paylaş ekranında WhatsApp\'ı seçin</button>' : '') +
+        '<button class="btn ' + (paylas ? 'ikincil' : 'satWaBtn') + '" onclick="satWaWeb()">' + (paylas ? '' : SAT_WA_IKON + ' ') + 'PDF\'i indir + WhatsApp' + (satWaDosya.tel ? ' (' + esc(m.telefon) + ')' : '') + ' aç</button>' +
+        (paylas ? '' : '<div style="font-size:12px;color:#4b5a6b;margin-top:6px">Bilgisayarda: PDF indirilir, WhatsApp sohbeti açılır; indirilen dosyayı sohbete sürükleyip gönderin.</div>') +
+        (satWaDosya.tel ? '' : '<div style="font-size:12px;color:#a8221a;margin-top:6px">Müşteri telefonu yok — WhatsApp\'ta kişiyi kendiniz seçeceksiniz.</div>');
+    }).catch(function (e) { pan.innerHTML = '<span style="color:#a8221a">PDF hazırlanamadı: ' + esc(e.message || String(e)) + '</span>'; });
+  }
+  function satWaPaylas() {
+    var d = satWaDosya; if (!d) return;
+    var f = new File([d.blob], d.ad, { type: 'application/pdf' });
+    navigator.share({ files: [f], title: d.ad, text: d.metin }).then(function () { el('satWaPanel').innerHTML = '✓ Paylaşıldı.'; })
+      .catch(function (e) { if (e && e.name === 'AbortError') return; satWaWeb(); });
+  }
+  function satWaWeb() {
+    var d = satWaDosya; if (!d) return;
+    var u = URL.createObjectURL(d.blob), a = document.createElement('a'); a.href = u; a.download = d.ad; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    window.open('https://wa.me/' + d.tel + '?text=' + encodeURIComponent(d.metin), '_blank');
+  }
+</script>
+<script>
+  /* ===== Sayım raporu: sayılmayanlar = sayılan 0 ===== */
+  var filtreliSatirlarS0 = filtreliSatirlar;
+  filtreliSatirlar = function () {
+    var l = filtreliSatirlarS0.apply(this, arguments);
+    if (raporTuru !== 'sayim' || el('sayimGorunum').value !== 'urun') return l;
+    var r = raporVeri.sayim; if (!r || !r.sayilmayan) return l;
+    var ara = el('raporAra').value.trim();
+    if (/^(AYS-\d+|[GTCS]\d{8}-\d{3})$/.test(ara.toUpperCase())) return l;
+    return l.concat(syListe(r, '', ara.toLocaleUpperCase('tr')).map(function (x) {
+      return { birlesik: true, sayilmadi: true, kod: x.kod, ad: x.ad, yer: x.yer, sistem: x.sistem, sayilan: 0, fark: -x.sistem, parca: [], fisler: [], okutanlar: [], fis: '', okutan: '',
+        tarih: 'SAYILMADI' + (x.baskaYerde ? ' (başka depoda sayıldı)' : ''), not: 'Sayılmadı — sistemde var' };
+    }));
+  };
+  var raporCizS0 = raporCiz;
+  raporCiz = function () {
+    var x = raporCizS0.apply(this, arguments);
+    if (raporTuru === 'sayim' && el('sayimGorunum').value === 'urun' && raporVeri.sayim) {
+      Array.prototype.forEach.call(document.querySelectorAll('#raporListe .rsatir .alt'), function (a) {
+        var t = a.textContent; if (t.indexOf('SAYILMADI') === 0) { a.innerHTML = '<b style="color:#a8221a">' + esc(t.replace(/[\s·]+$/, '')) + '</b>'; a.parentNode.style.background = '#fff5f4'; }
+      });
+      var n = filtreliSatirlar().filter(function (y) { return y.sayilmadi; });
+      if (n.length && el('raporBilgi')) {
+        var d = document.createElement('div'); d.style.cssText = 'color:#a8221a;font-weight:600;margin-top:2px';
+        d.textContent = n.length + ' ürün sistemde var ama sayılmadı (' + n.reduce(function (a, y) { return a + y.sistem; }, 0) + ' adet) — listenin sonunda "sayılan 0" olarak.';
+        el('raporBilgi').appendChild(d);
+      }
+    }
+    return x;
+  };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -5828,9 +5943,16 @@
   #dzKutu .dzNot { font-size: 12px; background: #fff4e5; border: 1px solid #f3c47a; border-radius: 8px; padding: 6px 8px; margin: 8px 0; }
   #dzKutu .dzBtn { display: flex; gap: 8px; margin-top: 12px; }
   #dzKutu .dzBtn .btn { margin: 0; }
+
+  .satWaBtn { background: #1fa855 !important; color: #fff !important; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .satWaBtn svg { flex: none; }
+  #satWaPanel { background: #effaf2; border: 1px solid #9fd8b2; border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+  #satWaPanel .btn { margin: 6px 0 0; }
+  .satSilBtn { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 2px 4px; margin-top: 2px; opacity: .65; }
+  .satSilBtn:hover { opacity: 1; }
 </style>
 <script>
-  var UYG_SURUM = '20261207165811';
+  var UYG_SURUM = '20261207170813';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
