@@ -5814,26 +5814,42 @@
       var metin = 'Sayın ' + (m.yetkili || m.unvan || '') + ', ' + (sat.no || '') + ' numaralı proforma teklifimiz ektedir. Genel toplam: ' + satPara(t.genel, p) + '. İyi çalışmalar.';
       satWaDosya = { blob: blob, ad: ad, metin: metin, tel: satWaTel(m.telefon) };
       var dosya = null; try { dosya = new File([blob], ad, { type: 'application/pdf' }); } catch (e) {}
-      var paylas = !!(dosya && navigator.canShare && navigator.canShare({ files: [dosya] }));
+      // paylaşım: dosya destekleniyorsa (ya da canShare yoksa ama share varsa) önce bu denenir — PDF doğrudan WhatsApp'a ek olarak gider
+      var paylas = !!(dosya && navigator.share && (!navigator.canShare || navigator.canShare({ files: [dosya] })));
+      var mobil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       pan.innerHTML = '<b>PDF hazır ✓</b> ' + esc(ad) + ' · ' + Math.round(blob.size / 1024) + ' KB<br>' +
-        (paylas ? '<button class="btn satWaBtn" onclick="satWaPaylas()">' + SAT_WA_IKON + ' Gönder — paylaş ekranında WhatsApp\'ı seçin</button>' : '') +
-        '<button class="btn ' + (paylas ? 'ikincil' : 'satWaBtn') + '" onclick="satWaWeb()">' + (paylas ? '' : SAT_WA_IKON + ' ') + 'PDF\'i indir + WhatsApp' + (satWaDosya.tel ? ' (' + esc(m.telefon) + ')' : '') + ' aç</button>' +
-        (paylas ? '' : '<div style="font-size:12px;color:#4b5a6b;margin-top:6px">Bilgisayarda: PDF indirilir, WhatsApp sohbeti açılır; indirilen dosyayı sohbete sürükleyip gönderin.</div>') +
-        (satWaDosya.tel ? '' : '<div style="font-size:12px;color:#a8221a;margin-top:6px">Müşteri telefonu yok — WhatsApp\'ta kişiyi kendiniz seçeceksiniz.</div>');
+        (paylas ? '<button class="btn satWaBtn" onclick="satWaPaylas()">' + SAT_WA_IKON + ' WhatsApp\'a gönder (PDF ekli)</button>' +
+          '<div style="font-size:12px;color:#4b5a6b;margin-top:4px">Açılan paylaş ekranında <b>WhatsApp</b>\'ı, sonra müşteriyi seçin.</div>' : '') +
+        '<button class="btn ' + (paylas ? 'ikincil' : 'satWaBtn') + '" onclick="satWaUygulama()">' + (paylas ? '' : SAT_WA_IKON + ' ') + 'PDF\'i indir + WhatsApp uygulamasını aç' + (satWaDosya.tel ? ' (' + esc(m.telefon) + ')' : '') + '</button>' +
+        (paylas ? '' : '<div style="font-size:12px;color:#4b5a6b;margin-top:6px">PDF indirilir, WhatsApp ' + (mobil ? 'uygulaması' : 'Masaüstü uygulaması') + ' müşterinin sohbetiyle açılır; ' + (mobil ? 'ataç → Belge ile indirilen PDF\'i ekleyin.' : 'indirilen PDF\'i sohbete sürükleyin.') + '</div>') +
+        (satWaDosya.tel ? '' : '<div style="font-size:12px;color:#a8221a;margin-top:6px">Müşteri telefonu yok — WhatsApp\'ta kişiyi kendiniz seçeceksiniz.</div>') +
+        '<div id="satWaYedek" style="font-size:12px;margin-top:6px"></div>';
     }).catch(function (e) { pan.innerHTML = '<span style="color:#a8221a">PDF hazırlanamadı: ' + esc(e.message || String(e)) + '</span>'; });
   }
   function satWaPaylas() {
     var d = satWaDosya; if (!d) return;
     var f = new File([d.blob], d.ad, { type: 'application/pdf' });
-    navigator.share({ files: [f], title: d.ad, text: d.metin }).then(function () { el('satWaPanel').innerHTML = '✓ Paylaşıldı.'; })
-      .catch(function (e) { if (e && e.name === 'AbortError') return; satWaWeb(); });
+    // yalnız dosya + başlık: metin de verilirse bazı telefonlarda WhatsApp PDF yerine sadece metni gönderiyor
+    navigator.share({ files: [f], title: d.ad }).then(function () { el('satWaPanel').innerHTML = '✓ Paylaşıldı.'; })
+      .catch(function (e) {
+        if (e && e.name === 'AbortError') return;   // kullanıcı vazgeçti
+        el('satWaYedek').innerHTML = '<span style="color:#a8221a">Bu cihaz dosya paylaşımına izin vermedi (' + esc(e && e.name || 'hata') + ').</span> Alttaki butonla PDF\'i indirip WhatsApp\'ı açın.';
+      });
   }
-  function satWaWeb() {
-    var d = satWaDosya; if (!d) return;
-    var u = URL.createObjectURL(d.blob), a = document.createElement('a'); a.href = u; a.download = d.ad; document.body.appendChild(a); a.click(); a.remove();
+  function satWaIndir() {
+    var d = satWaDosya, u = URL.createObjectURL(d.blob), a = document.createElement('a'); a.href = u; a.download = d.ad; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
-    window.open('https://wa.me/' + d.tel + '?text=' + encodeURIComponent(d.metin), '_blank');
   }
+  function satWaUygulama() {
+    var d = satWaDosya; if (!d) return;
+    satWaIndir();
+    var q = (d.tel ? 'phone=' + d.tel + '&' : '') + 'text=' + encodeURIComponent(d.metin);
+    var web = 'https://wa.me/' + d.tel + '?text=' + encodeURIComponent(d.metin);
+    // uygulama (telefon / WhatsApp Masaüstü) — yüklü değilse aşağıdaki web linki kullanılır
+    setTimeout(function () { location.href = 'whatsapp://send?' + q; }, 400);
+    el('satWaYedek').innerHTML = 'WhatsApp uygulaması açılmadıysa (yüklü değilse): <a href="' + web + '" target="_blank" rel="noopener">WhatsApp Web\'de aç</a>';
+  }
+  function satWaWeb() { satWaUygulama(); }
 </script>
 <script>
   /* ===== Sayım raporu: sayılmayanlar = sayılan 0 ===== */
@@ -5952,7 +5968,7 @@
   .satSilBtn:hover { opacity: 1; }
 </style>
 <script>
-  var UYG_SURUM = '20261207170813';
+  var UYG_SURUM = '20261207171349';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
