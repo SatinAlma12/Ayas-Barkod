@@ -803,8 +803,7 @@
 
     <div id="svListe">
       <div class="satir">
-        <div class="depoBtn"><button class="btn kirmizi" style="margin-top:0" onclick="svYeni('ARIZA')">+ Arıza kaydı</button></div>
-        <div class="depoBtn"><button class="btn" style="margin-top:0" onclick="svYeni('İADE')">+ İade / değişim</button></div>
+        <div class="depoBtn"><button class="btn" style="margin-top:0" onclick="svYeni('')">+ Arıza / İade kaydı (depo kabul)</button></div>
       </div>
       <button class="btn ikincil" onclick="svBarkodBul()"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Ürün barkoduyla kayıt bul</button>
       <div class="satir" style="margin-top:8px">
@@ -819,8 +818,8 @@
     </div>
 
     <div id="svForm" class="gizli">
-      <label style="margin-top:0">Kayıt türü</label>
-      <div class="seg" id="svTur"></div>
+      <div class="gizli"><label style="margin-top:0">Kayıt türü</label><div class="seg" id="svTur"></div></div>
+      <div class="mesaj bilgi" style="display:block;margin-top:0">Arıza mı, iade mi, değişim mi? Bunu <b>satış</b> seçecek. Depo yalnızca ürünü kabul edip kaydı açar.</div>
       <label>Gönderen ismi</label>
       <input type="text" id="svGonderen" list="svGonderenListe" placeholder="Müşteri / bayi adı" autocomplete="off">
       <datalist id="svGonderenListe"></datalist>
@@ -2198,7 +2197,7 @@
     if (bulunan.length === 1) { svDetayAc(bulunan[0].formNo); return; }
     var kutu = el('svSecim'); kutu.className = 'mesaj bilgi';
     if (!bulunan.length) {
-      kutu.innerHTML = '<b>' + esc(u.kod) + '</b> için açık servis kaydı yok.<div class="satir" style="margin-top:6px"><div><button class="btn kirmizi" style="margin-top:0" onclick="svYeni(\'ARIZA\',\'' + esc(u.kod) + '\')">Arıza kaydı aç</button></div><div><button class="btn" style="margin-top:0" onclick="svYeni(\'İADE\',\'' + esc(u.kod) + '\')">İade kaydı aç</button></div></div>';
+      kutu.innerHTML = '<b>' + esc(u.kod) + '</b> için açık servis kaydı yok.<button class="btn" style="margin-top:6px" onclick="svYeni(\'\',\'' + esc(u.kod) + '\')">Arıza / İade kaydı aç</button>';
       return;
     }
     // Aynı modelden birden fazla açık kayıt: kişi müşteri / tarih / sorun bilgisine bakıp seçer
@@ -2223,7 +2222,8 @@
   function svYeni(tur, kod) {
     if (el('servisEkran').classList.contains('gizli')) servisAc();
     svYeniUrunler = [];
-    segKur('svTur', tur === 'ARIZA' ? ['ARIZA'] : ['İADE', 'DEĞİŞİM'], tur === 'ARIZA' ? 'ARIZA' : 'İADE', svSorunListesi);
+    tur = tur || 'TÜR SEÇİLECEK';
+    segKur('svTur', tur === 'ARIZA' ? ['ARIZA'] : tur === 'TÜR SEÇİLECEK' ? ['TÜR SEÇİLECEK'] : ['İADE', 'DEĞİŞİM'], tur === 'ARIZA' ? 'ARIZA' : tur, svSorunListesi);
     ['svKanal', 'svSekil', 'svKoli', 'svTutanak'].forEach(function (id) {
       segKur(id, el(id).getAttribute('data-secenek').split('|'), '', id === 'svKoli' ? function (v) { el('svTutanakKutu').classList.toggle('gizli', v === 'SAĞLAM'); } : null);
     });
@@ -2234,7 +2234,7 @@
     var adlar = {}; svKayitlar.forEach(function (k) { adlar[k.gonderen] = 1; }); (iadeOneri.kimden || []).forEach(function (x) { adlar[x] = 1; });
     el('svGonderenListe').innerHTML = Object.keys(adlar).sort().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     el('svFormMesaj').className = 'mesaj';
-    el('svBaslik').textContent = tur === 'ARIZA' ? 'Yeni arıza kaydı (3-1)' : 'Yeni iade / değişim kaydı (3-2)';
+    el('svBaslik').textContent = tur === 'ARIZA' ? 'Yeni arıza kaydı (3-1)' : tur === 'TÜR SEÇİLECEK' ? 'Yeni arıza / iade kaydı (depo kabul)' : 'Yeni iade / değişim kaydı (3-2)';
     svSorunListesi(); svUrunlerCiz();
     if (kod) svUrunEkle(kod);
     el('svSecim').classList.add('gizli');
@@ -2242,7 +2242,7 @@
   }
   function svSorunListesi() {
     var ariza = segDeger('svTur') === 'ARIZA';
-    el('svSorunListe').innerHTML = (ariza ? SV_SORUN : SV_IADE).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+    el('svSorunListe').innerHTML = (ariza ? SV_SORUN : segDeger('svTur') === 'TÜR SEÇİLECEK' ? SV_SORUN.concat(SV_IADE) : SV_IADE).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     svUrunlerCiz();
   }
   function svUrunEkleElle() { var v = el('svUrunGir').value.trim(); if (v) { svUrunEkle(v); el('svUrunGir').value = ''; el('svUrunGir').focus(); } }
@@ -2263,7 +2263,7 @@
         '<div class="alt" style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div>' +
         '<div class="satir" style="margin-top:6px"><div style="flex:0 0 70px"><input type="number" min="1" value="' + u.adet + '" onchange="svYeniUrunler[' + i + '].adet=+this.value" placeholder="Adet"></div>' +
         '<div><input type="text" value="' + esc(u.seri) + '" oninput="svYeniUrunler[' + i + '].seri=this.value" placeholder="Seri no (varsa)"></div></div>' +
-        '<input type="text" style="margin-top:6px" list="svSorunListe" value="' + esc(u.sorun) + '" oninput="svYeniUrunler[' + i + '].sorun=this.value" placeholder="' + (ariza ? 'Bildirilen sorun (zorunlu)' : 'İade sebebi (zorunlu)') + '"></div>';
+        '<input type="text" style="margin-top:6px" list="svSorunListe" value="' + esc(u.sorun) + '" oninput="svYeniUrunler[' + i + '].sorun=this.value" placeholder="' + (ariza ? 'Bildirilen sorun (zorunlu)' : segDeger('svTur') === 'TÜR SEÇİLECEK' ? 'Müşterinin bildirdiği sorun / iade sebebi (zorunlu)' : 'İade sebebi (zorunlu)') + '"></div>';
     }).join('') || '<div class="bos">Henüz ürün eklenmedi.</div>';
   }
   function svKaydet() {
@@ -2274,7 +2274,7 @@
     var hata = !istek.gonderen ? 'Gönderen ismi yazın.' : !istek.iletisim ? 'İletişim no yazın.' :
       !istek.kanal ? 'Satış kanalını seçin.' : !istek.gelisSekli ? 'Geliş şeklini seçin.' : !istek.koli ? 'Koli durumunu seçin.' :
       (istek.koli !== 'SAĞLAM' && !istek.tutanak) ? 'Kargo tutanağı alındı mı, seçin.' : !istek.urunler.length ? 'En az bir ürün okutun.' :
-      istek.urunler.some(function (u) { return !u.sorun; }) ? 'Her ürün için ' + (istek.tur === 'ARIZA' ? 'bildirilen sorunu' : 'iade sebebini') + ' yazın.' : '';
+      istek.urunler.some(function (u) { return !u.sorun; }) ? 'Her ürün için ' + (istek.tur === 'ARIZA' ? 'bildirilen sorunu' : istek.tur === 'TÜR SEÇİLECEK' ? 'sorunu / iade sebebini' : 'iade sebebini') + ' yazın.' : '';
     var m = el('svFormMesaj');
     if (hata) { m.className = 'mesaj hata'; m.textContent = hata; return; }
     if (istek.tutanak === 'ALINMADI' && !confirm('Koli hasarlı ve kargo tutanağı alınmadı. Prosedüre göre tutanak istenmeli. Yine de kayıt açılsın mı?')) return;
@@ -2282,7 +2282,7 @@
     svApiPost(istek).then(function (r) {
       stok = r.stok || stok; svKayitlar.unshift(r.kayit);
       m.className = 'mesaj';
-      svDetayAc(r.kayit.formNo, 'Kayıt açıldı: ' + r.kayit.formNo + ' — ürün ' + ({ 'ARIZA': 'ARIZALI', 'İADE': 'İADE', 'DEĞİŞİM': 'İADE' })[r.kayit.tur] + ' deposuna alındı.');
+      svDetayAc(r.kayit.formNo, 'Kayıt açıldı: ' + r.kayit.formNo + ' — ürün ' + ({ 'ARIZA': 'ARIZALI', 'İADE': 'İADE', 'DEĞİŞİM': 'İADE', 'TÜR SEÇİLECEK': 'İADE' })[r.kayit.tur] + ' deposuna alındı.' + (r.kayit.tur === 'TÜR SEÇİLECEK' ? ' Tür seçimi için satışa bildirildi.' : ''));
     }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; });
   }
 
@@ -2291,7 +2291,7 @@
     var k = svKayitlar.filter(function (x) { return x.formNo === formNo; })[0];
     if (!k) return;
     svAktif = k; el('svSecim').classList.add('gizli');
-    el('svBaslik').textContent = k.formNo + ' · ' + (k.tur === 'ARIZA' ? 'Arızalı ürün' : k.tur === 'İADE' ? 'İade' : 'Değişim');
+    el('svBaslik').textContent = k.formNo + ' · ' + (k.tur === 'ARIZA' ? 'Arızalı ürün' : k.tur === 'İADE' ? 'İade' : k.tur === 'TÜR SEÇİLECEK' ? 'Arıza / İade (tür seçilecek)' : 'Değişim');
     var sr = svSure(k);
     var h = (bilgi ? '<div class="mesaj ok">' + esc(bilgi) + '</div>' : '') +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px"><span class="durumEtiket">' + esc(k.durum) + '</span><span class="sure ' + sr.sinif + '">' + esc(sr.metin) + '</span></div>' +
@@ -2302,7 +2302,7 @@
       (k.kaynakFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">↩ <b>' + esc(k.kaynakFormNo) + '</b> iade kaydından çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.kaynakFormNo) + '\')">iade kaydını aç</span></div>' : '') +
       (k.arizaFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">→ <b>' + esc(k.arizaFormNo) + '</b> arıza kaydına çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.arizaFormNo) + '\')">arıza kaydını aç</span></div>' : '') +
       '<div class="bolumBaslik">Ürünler</div>' + k.urunler.map(function (u) {
-        return '<div class="svUrun"><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (u.seri ? ' · SN ' + esc(u.seri) : '') + '<div style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div><div class="musteri">' + (k.tur === 'ARIZA' ? 'Sorun' : 'Sebep') + ': ' + esc(u.sorun) + '</div></div>';
+        return '<div class="svUrun"><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (u.seri ? ' · SN ' + esc(u.seri) : '') + '<div style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div><div class="musteri">' + (k.tur === 'ARIZA' ? 'Sorun' : k.tur === 'TÜR SEÇİLECEK' ? 'Sorun / sebep' : 'Sebep') + ': ' + esc(u.sorun) + '</div></div>';
       }).join('') +
       (k.kalemler && k.kalemler.length ? '<div class="bolumBaslik">Onarım</div><div style="font-size:13px">' + esc(k.garanti) + (k.onay ? ' · Müşteri onayı: ' + esc(k.onay) : '') + '</div>' + svTeklifTablo(k) : '') +
       (k.garanti && !(k.kalemler && k.kalemler.length) ? '<div class="bolumBaslik">Onarım</div><div style="font-size:13px">' + esc(k.garanti) + (k.teshis ? ' · ' + esc(k.teshis) : '') + (k.parca && k.parca !== k.teshis ? ' · Parça: ' + esc(k.parca) : '') + (k.parcaAdet ? ' × ' + esc(k.parcaAdet) : '') + (k.ucret ? ' · Ücret: ' + esc(k.ucret) : '') + (k.onay ? ' · Müşteri onayı: ' + esc(k.onay) : '') + '</div>' : '') +
@@ -2320,7 +2320,13 @@
   function svAdimPaneli(k) {
     var not = '<label>Not (isteğe bağlı)</label><input type="text" id="svNot" autocomplete="off">';
     var d = k.durum, html = '';
-    if (d === 'TEŞHİS BEKLİYOR') html = '<div class="bolumBaslik">Sıradaki adım: montaj teşhis</div>' +
+    if (d === 'TÜR SEÇİMİ BEKLİYOR') html = '<div class="bolumBaslik">Sıradaki adım: tür seçimi (satış)</div>' +
+      '<div style="font-size:13px;color:#5b6475;margin-bottom:6px">Depo ürünü kabul etti. Müşteriyle görüşüp kaydın türünü seçin; sonraki adımlar seçilen türe göre devam eder.</div>' +
+      '<label>Satış kanalı</label><select id="svTurKanal">' + ['E-TİCARET', 'BAYİ'].map(function (x) { return '<option' + (x === k.kanal ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' + not +
+      '<div class="satir"><div><button class="btn kirmizi" onclick="if(confirm(\'ARIZA seçilecek: ürün İADE → ARIZALI deposuna aktarılır ve montaj teşhisine gider. Devam?\'))svAdim(\'turSec\',{tur:\'ARIZA\',kanal:el(\'svTurKanal\').value})">Arıza (onarım)</button></div>' +
+      '<div><button class="btn" onclick="svAdim(\'turSec\',{tur:\'İADE\',kanal:el(\'svTurKanal\').value})">İade</button></div>' +
+      '<div><button class="btn ikincil" onclick="svAdim(\'turSec\',{tur:\'DEĞİŞİM\',kanal:el(\'svTurKanal\').value})">Değişim</button></div></div>';
+    else if (d === 'TEŞHİS BEKLİYOR') html = '<div class="bolumBaslik">Sıradaki adım: montaj teşhis</div>' +
       '<label>Garanti</label><div class="seg" id="svGaranti"></div>' +
       '<label id="svKalemBaslik">Tespit edilen sorunlar / yapılacak işlemler (her biri ayrı satır)</label><div id="svKalemler"></div>' +
       '<button class="btn ikincil" type="button" onclick="svKalemEkle()">+ Sorun / işlem ekle</button>' + not +
@@ -2364,7 +2370,7 @@
   }
   /* ---- Personel ---- */
   var ROL_AD = { depo: 'Depo sorumlusu', servis: 'Servis sorumlusu', satis: 'Satış temsilcisi' };
-  var DURUM_ROL = { 'TEŞHİS BEKLİYOR': 'servis', 'ONARIMDA': 'servis', 'MONTAJ KONTROLÜ BEKLİYOR': 'servis', 'FİYATLANDIRMA BEKLİYOR': 'satis', 'MÜŞTERİ ONAYI BEKLİYOR': 'satis',
+  var DURUM_ROL = { 'TÜR SEÇİMİ BEKLİYOR': 'satis', 'TEŞHİS BEKLİYOR': 'servis', 'ONARIMDA': 'servis', 'MONTAJ KONTROLÜ BEKLİYOR': 'servis', 'FİYATLANDIRMA BEKLİYOR': 'satis', 'MÜŞTERİ ONAYI BEKLİYOR': 'satis',
     'TESLİME HAZIR': 'depo', 'DEPO KONTROLÜ BEKLİYOR': 'depo', 'RAFA YERLEŞTİRİLECEK': 'depo', 'YENİ ÜRÜN GÖNDERİLECEK': 'depo' };
   function personelDatalist() { if (el('personelListe')) el('personelListe').innerHTML = personel.map(function (p) { return '<option value="' + esc(p.ad) + '">'; }).join(''); }
   function kisiHatirla(rol, id) { try { if (el(id) && el(id).value) localStorage.setItem('kisi_' + rol, el(id).value); } catch (e) {} }
@@ -4274,7 +4280,7 @@
     (st.satirlar || []).forEach(function (x) { (x.yer || []).forEach(function (a, i) { if (mal.hasOwnProperty(yerler[i])) mal[yerler[i]] += Number(a) || 0; }); });
     var say = { 'ARIZA': 0, 'İADE': 0, 'DEĞİŞİM': 0 }; l.forEach(function (k) { say[k.tur] = (say[k.tur] || 0) + 1; });
     var sira = l.slice().sort(function (a, b) { return new Date(a.gelis) - new Date(b.gelis); }).slice(0, 6);
-    el('pServisIc').innerHTML = '<div class="svOzet"><span class="ar">Arıza ' + say['ARIZA'] + '</span><span class="ia">İade ' + say['İADE'] + '</span>' + (say['DEĞİŞİM'] ? '<span class="dg">Değişim ' + say['DEĞİŞİM'] + '</span>' : '') +
+    el('pServisIc').innerHTML = '<div class="svOzet"><span class="ar">Arıza ' + say['ARIZA'] + '</span><span class="ia">İade ' + say['İADE'] + '</span>' + (say['DEĞİŞİM'] ? '<span class="dg">Değişim ' + say['DEĞİŞİM'] + '</span>' : '') + (say['TÜR SEÇİLECEK'] ? '<span class="dg">Tür seçilecek ' + say['TÜR SEÇİLECEK'] + '</span>' : '') +
       '<span>Bekleyen ürün: Arızalı ' + mal['ARIZALI'] + ' · İade ' + mal['İADE'] + '</span></div>' +
       (sira.length ? sira.map(function (k) {
         return '<button class="svAna" onclick="svKayitAc(\'' + kacir(k.formNo) + '\')"><div class="u"><span><b>' + kacir(k.formNo) + '</b> · ' + kacir(k.gonderen) + ' <small style="display:inline">(' + kacir(k.kanal) + ')</small></span>' +
@@ -4605,7 +4611,7 @@
     l.forEach(function (x, i) {
       if (i === 0 || l[i - 1].yer !== x.yer) {
         var n = 0, a = 0; l.forEach(function (y) { if (y.yer === x.yer) { n++; a += y.sistem; } });
-        html += '<div class="grupBaslik"><span>' + esc(x.yer) + '</span><span>' + n + ' ürün sayılmadı · ' + a + ' adet</span></div>';
+        html += '<div class="grupBaslik"><span>' + esc(x.yer) + (x.yer === 'SAYIM DEPO' ? ' <small style="font-weight:400">(genel sayım — tüm depolardaki stokla karşılaştırılır)</small>' : '') + '</span><span>' + n + ' ürün sayılmadı · ' + a + ' adet</span></div>';
       }
       html += '<div class="rsatir"><div class="ust"><span><b>' + esc(x.kod) + '</b></span><span>Sistem <b>' + x.sistem + '</b></span></div><div class="alt">' + esc(x.ad) +
         (x.baskaYerde ? ' · <span style="color:#a37b00">başka depoda sayıldı</span>' : '') + '</div></div>';
@@ -4622,9 +4628,26 @@
   xlsSayim = function (wb, liste, r) {
     xlsSayimSy(wb, liste);
     if (!r || !r.sayilmayan) return;
-    var yerSec = el('sayimGorunum').value === 'sayilmayan' ? el('syYer').value : '', l = syListe(r, yerSec, '');
-    sayfaEkle(wb, 'Sayılmayanlar', ['Depo', 'Stok Kodu', 'Ürün Adı', 'Sistem Stoğu', 'Not'],
-      l.map(function (x) { return [x.yer, x.kod, x.ad, x.sistem, x.baskaYerde ? 'Başka depoda sayıldı' : '']; }), [14, 20, 42, 12, 22]);
+    var yerSec = el('sayimGorunum').value === 'sayilmayan' ? el('syYer').value : '';
+    var sayilanlar = (liste[0] && liste[0].birlesik) ? liste : sayimBirlestir(liste.slice());
+    var sat = [], renk = [], ts = 0, tc = 0;
+    sayilanlar.slice().sort(function (a, b) { return a.fark - b.fark || String(a.kod).localeCompare(b.kod); }).forEach(function (x) {
+      var acilis = String(x.not || '').indexOf('AÇILIŞ SAYIMI') === 0;
+      sat.push([x.kod, x.ad, x.yer, x.sistem, x.sayilan, x.fark, acilis ? 'Açılış sayımı' : 'Sayıldı', x.tarih || '']);
+      renk.push(x.fark < 0 ? RENK.bitti : x.fark > 0 ? RENK.kritik : null);
+      if (!acilis) { ts += x.sistem; tc += x.sayilan; }
+    });
+    syListe(r, yerSec, '').forEach(function (x) {
+      sat.push([x.kod, x.ad, x.yer, x.sistem, 0, -x.sistem, x.baskaYerde ? 'Sayılmadı (başka depoda sayıldı)' : 'Sayılmadı', '']);
+      renk.push(RENK.bitti); ts += x.sistem;
+    });
+    sat.push(['TOPLAM', '', '', ts, tc, tc - ts, '', '']); renk.push('DDE4F2');
+    sayfaEkle(wb, 'Sayım Sonucu', ['Stok Kodu', 'Ürün Adı', 'Depo', 'Sistemdeki', 'Sayılan', 'Fark', 'Durum', 'Sayım Tarihi'], sat, [20, 40, 14, 11, 10, 8, 28, 16], function (i) { return renk[i]; });
+    // Sonuç sayfası en başa (genel raporda Özet'ten sonra)
+    var n = wb.SheetNames, i = n.indexOf('Sayım Sonucu'); n.splice(i, 1); n.splice(n[0] === 'Özet' ? 1 : 0, 0, 'Sayım Sonucu');
+    var l = syListe(r, yerSec, '');
+    sayfaEkle(wb, 'Sayılmayanlar', ['Stok Kodu', 'Ürün Adı', 'Depo', 'Sistemdeki', 'Sayılan', 'Fark', 'Not'],
+      l.map(function (x) { return [x.kod, x.ad, x.yer, x.sistem, 0, -x.sistem, x.baskaYerde ? 'Başka depoda sayıldı' : '']; }), [20, 42, 14, 11, 10, 8, 22]);
   };
 </script>
 <script>
@@ -4672,7 +4695,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261204181722';
+  var UYG_SURUM = '20261207100444';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
