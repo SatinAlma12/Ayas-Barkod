@@ -664,6 +664,24 @@
   .svBirKutu .svBirSatir { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #f1e3bf; font-size: 13px; }
   .svBirKutu .svBirSatir:first-of-type { border-top: 0; }
   .svBirKutu .btn { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; }
+
+  .svFotoIzgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 4px 0 6px; }
+  .svFotoIzgara:empty { display: none; }
+  .svFoto { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #eef1f7; border: 1px solid #dde3ef; cursor: zoom-in; }
+  .svFoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .svFoto .svFotoX { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 24px; cursor: pointer; padding: 0; }
+  .svFoto.yukleniyor::after { content: 'Yükleniyor…'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #4a5568; background: rgba(255,255,255,.6); }
+  .svFotoDug .btn { margin-top: 0; }
+  #svFotoBuyuk { position: fixed; inset: 0; z-index: 9000; background: rgba(10,15,30,.92); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+  #svFotoBuyuk.acik { display: flex; }
+  #svFotoBuyuk img { max-width: calc(100% - 110px); max-height: calc(100vh - 150px); margin-top: 30px; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #svFotoBuyuk .fbUst { position: absolute; top: 12px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; color: #fff; font-size: 14px; }
+  #svFotoBuyuk .fbAlt { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+  #svFotoBuyuk .fbAlt button, #svFotoBuyuk .fbAlt a { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; background: #fff; color: #1b2540; text-decoration: none; }
+  #svFotoBuyuk .fbAlt .sil { background: #fbe1df; color: #a8221a; }
+  #svFotoBuyuk .fbOk { position: absolute; top: 50%; transform: translateY(-50%); border: 0; background: rgba(255,255,255,.15); color: #fff; font-size: 30px; width: 48px; height: 64px; border-radius: 10px; cursor: pointer; }
+  #svFotoBuyuk .fbOk.sol { left: 10px; } #svFotoBuyuk .fbOk.sag { right: 10px; }
+  #svFotoBuyuk .fbKapat { border: 0; background: rgba(255,255,255,.15); color: #fff; font-size: 20px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -853,6 +871,9 @@
         <button class="btn dar ikincil" onclick="kameraAc('svUrun')" aria-label="Kamerayla okut"><svg class="ikon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
       </div>
       <div id="svUrunler"></div>
+      <label>Ürün fotoğrafları (isteğe bağlı, en fazla 5)</label>
+      <div id="svFotoForm" class="svFotoIzgara"></div>
+      <div class="satir svFotoDug"><div><button class="btn ikincil" type="button" onclick="svFotoSec('form', true)">📷 Fotoğraf çek</button></div><div><button class="btn ikincil" type="button" onclick="svFotoSec('form', false)">🖼 Galeriden seç</button></div></div>
       <datalist id="svSorunListe"></datalist>
       <label>Satış temsilcisi (isteğe bağlı)</label>
       <div id="svTemsilciKutu"></div>
@@ -2295,7 +2316,7 @@
     if (istek.tutanak === 'ALINMADI' && !confirm('Koli hasarlı ve kargo tutanağı alınmadı. Prosedüre göre tutanak istenmeli. Yine de kayıt açılsın mı?')) return;
     m.className = 'mesaj bilgi'; m.textContent = 'Kaydediliyor…';
     svApiPost(istek).then(function (r) {
-      stok = r.stok || stok; svKayitlar.unshift(r.kayit);
+      stok = r.stok || stok; svKayitlar.unshift(r.kayit); svFotoBekleyenGonder(r.kayit.formNo);
       m.className = 'mesaj';
       svDetayAc(r.kayit.formNo, 'Kayıt açıldı: ' + r.kayit.formNo + ' — ürün ' + ({ 'ARIZA': 'ARIZALI', 'İADE': 'İADE', 'DEĞİŞİM': 'İADE', 'TÜR SEÇİLECEK': 'İADE' })[r.kayit.tur] + ' deposuna alındı.' + (r.kayit.tur === 'TÜR SEÇİLECEK' ? ' Tür seçimi için satışa bildirildi.' : ''));
     }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; });
@@ -2303,7 +2324,7 @@
 
   // ---- Kayıt detayı ve adımlar ----
   function svDetayAc(formNo, bilgi) {
-    var k = svKayitlar.filter(function (x) { return x.formNo === formNo; })[0];
+    var k = svKayitlar.filter(function (x) { return x.formNo === formNo; })[0] || svKayitlar.filter(function (x) { return x.eskiNo === formNo; })[0];
     if (!k) return;
     svAktif = k; el('svSecim').classList.add('gizli');
     el('svBaslik').textContent = k.formNo + ' · ' + (k.tur === 'ARIZA' ? 'Arızalı ürün' : k.tur === 'İADE' ? 'İade' : k.tur === 'TÜR SEÇİLECEK' ? 'Arıza / İade (tür seçilecek)' : 'Değişim');
@@ -2569,11 +2590,12 @@
       stok = r.stok || stok;
       [r.eski, r.kayit].forEach(function (yk) {
         if (!yk) return;
+        if (yk.eskiNo) svKayitlar = svKayitlar.filter(function (x) { return x.formNo !== yk.eskiNo; });
         var var_ = svKayitlar.some(function (x) { return x.formNo === yk.formNo; });
         svKayitlar = var_ ? svKayitlar.map(function (x) { return x.formNo === yk.formNo ? yk : x; }) : [yk].concat(svKayitlar);
       });
       if (r.eski) { svDetayAc(r.kayit.formNo, r.eski.formNo + ' kapandı, ' + r.kayit.formNo + ' arıza kaydı açıldı (garanti dışı). Ürün İADE → ARIZALI aktarıldı.'); return; }
-      svDetayAc(r.kayit.formNo, 'Kaydedildi — yeni durum: ' + r.kayit.durum);
+      svDetayAc(r.kayit.formNo, 'Kaydedildi — yeni durum: ' + r.kayit.durum + (r.kayit.eskiNo && istek.adim === 'turSec' ? ' · Form no ' + r.kayit.eskiNo + ' → ' + r.kayit.formNo : ''));
     }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; });
   }
 
@@ -4707,7 +4729,7 @@
     svApiPost({ islem: 'servisBirlestir', hedef: k.formNo, kaynak: kaynak }).then(function (r) {
       stok = r.stok || stok;
       var kapaliGoster = el('svKapali').checked;
-      svKayitlar = svKayitlar.map(function (x) { return x.formNo === r.kayit.formNo ? r.kayit : x.formNo === r.eski.formNo ? r.eski : x; })
+      svKayitlar = svKayitlar.map(function (x) { return x.formNo === r.kayit.formNo || (r.kayit.eskiNo && x.formNo === r.kayit.eskiNo) ? r.kayit : x.formNo === r.eski.formNo ? r.eski : x; })
         .filter(function (x) { return kapaliGoster || x.formNo !== r.eski.formNo; });
       svListeCiz(); svDetayAc(r.kayit.formNo, kaynak + ' bu kayda eklendi ✓ (' + r.kayit.urunler.length + ' ürün satırı)');
     }).catch(function (e) { if (m) { m.className = 'mesaj hata'; m.textContent = 'Birleştirilemedi: ' + e.message; } else alert(e.message); });
@@ -4719,6 +4741,144 @@
     if (k.durum === 'KAPANDI' || !svKayitlar.some(function (x) { return svBirlesebilir(k, x); })) return h;
     return h.replace('<b>' + esc(k.durum) + '</b>', '<b>' + esc(k.durum) + '</b><span class="svBirTag">⇄ birleştirilebilir</span>');
   };
+</script>
+
+<input type="file" id="svFotoKamera" accept="image/*" capture="environment" class="gizli" onchange="svFotoDosya(this)">
+<input type="file" id="svFotoGaleri" accept="image/*" multiple class="gizli" onchange="svFotoDosya(this)">
+<div id="svFotoBuyuk" onclick="if(event.target===this)svFotoKapat()">
+  <div class="fbUst"><span id="fbBaslik"></span><button class="fbKapat" onclick="svFotoKapat()" aria-label="Kapat">✕</button></div>
+  <button class="fbOk sol" onclick="svFotoGit(-1)" aria-label="Önceki">‹</button>
+  <img id="fbResim" alt="Ürün fotoğrafı">
+  <button class="fbOk sag" onclick="svFotoGit(1)" aria-label="Sonraki">›</button>
+  <div class="fbAlt"><a id="fbIndir" download>⬇ İndir</a><button class="sil" id="fbSil" onclick="svFotoSil()">🗑 Sil</button></div>
+</div>
+<script>
+  /* ===== Servis fotoğrafları ===== */
+  var SV_FOTO_MAX = 5, svYeniFotolar = [], svFotoHedef = 'form', svFotoOnbellek = {}, svFotoBekleyen = {}, svFotoAcik = null;
+  function svFotoYetki() { return ['sv_kabul', 'sv_depo', 'sv_servis', 'sv_satis'].some(yetkiVar); }
+  function svFotoSec(hedef, kamera) {
+    svFotoHedef = hedef;
+    var mevcut = hedef === 'form' ? svYeniFotolar.length : ((svAktif && svAktif.fotolar) || []).length + (svFotoBekleyen[svAktif && svAktif.formNo] || []).length;
+    if (mevcut >= SV_FOTO_MAX) { alert('En fazla ' + SV_FOTO_MAX + ' fotoğraf eklenebilir.'); return; }
+    var i = el(kamera ? 'svFotoKamera' : 'svFotoGaleri'); i.value = ''; i.click();
+  }
+  // Büyük fotoğraf telefonda küçültülür (en uzun kenar 1600 px, JPEG) — yükleme hızlı olsun
+  function svFotoKucult(dosya) {
+    return new Promise(function (ok, hata) {
+      var fr = new FileReader();
+      fr.onerror = function () { hata(new Error('Dosya okunamadı')); };
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = function () { hata(new Error('Bu dosya fotoğraf olarak açılamadı')); };
+        im.onload = function () {
+          var o = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * o); c.height = Math.round(im.height * o);
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', 0.82));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(dosya);
+    });
+  }
+  function svFotoDosya(inp) {
+    var dosyalar = Array.prototype.slice.call(inp.files || []);
+    if (!dosyalar.length) return;
+    var hedef = svFotoHedef, k = svAktif;
+    var bos = SV_FOTO_MAX - (hedef === 'form' ? svYeniFotolar.length : ((k && k.fotolar) || []).length + (svFotoBekleyen[k && k.formNo] || []).length);
+    if (dosyalar.length > bos) { alert('En fazla ' + SV_FOTO_MAX + ' fotoğraf. İlk ' + Math.max(0, bos) + ' tanesi eklenecek.'); dosyalar = dosyalar.slice(0, Math.max(0, bos)); }
+    dosyalar.reduce(function (p, d) {
+      return p.then(function () { return svFotoKucult(d); }).then(function (url) {
+        if (hedef === 'form') { svYeniFotolar.push(url); svFotoFormCiz(); }
+        else if (k) svFotoGonder(k.formNo, [url]);
+      });
+    }, Promise.resolve()).catch(function (e) { alert(e.message); });
+  }
+  function svFotoFormCiz() {
+    el('svFotoForm').innerHTML = svYeniFotolar.map(function (u, i) {
+      return '<div class="svFoto"><img src="' + u + '" alt=""><button class="svFotoX" type="button" onclick="svYeniFotolar.splice(' + i + ',1);svFotoFormCiz()" aria-label="Çıkar">×</button></div>';
+    }).join('');
+    document.querySelectorAll('.svFotoDug').forEach(function (d) { d.classList.toggle('gizli', svYeniFotolar.length >= SV_FOTO_MAX); });
+  }
+  var svYeniF = svYeni;
+  svYeni = function () { svYeniFotolar = []; svFotoFormCiz(); return svYeniF.apply(this, arguments); };
+  function svFotoBekleyenGonder(formNo) { var l = svYeniFotolar.slice(); svYeniFotolar = []; svFotoFormCiz(); if (l.length) svFotoGonder(formNo, l); }
+  // Sırayla yükler; her biri bitince kayıt güncellenir
+  function svFotoGonder(formNo, liste) {
+    var bek = svFotoBekleyen[formNo] = (svFotoBekleyen[formNo] || []).concat(liste);
+    svFotoBolumCiz();
+    if (bek.length > liste.length) return;   // zaten yükleme sürüyor, kuyruğa eklendi
+    var sonraki = function () {
+      var q = svFotoBekleyen[formNo] || [];
+      if (!q.length) { delete svFotoBekleyen[formNo]; svFotoBolumCiz(); return; }
+      var url = q[0], no = (svKayitlar.filter(function (x) { return x.formNo === formNo || x.eskiNo === formNo; })[0] || {}).formNo || formNo;
+      svApiPost({ islem: 'servisFoto', formNo: no, veri: url.split(',')[1] }).then(function (r) {
+        var yk = r.kayit, son = yk.fotolar[yk.fotolar.length - 1];
+        if (son) svFotoOnbellek[son.id] = url;
+        svKayitlar = svKayitlar.map(function (x) { return x.formNo === yk.formNo ? yk : x; });
+        if (svAktif && svAktif.formNo === yk.formNo) svAktif = yk;
+      }).catch(function (e) { alert('Fotoğraf yüklenemedi: ' + e.message); })
+        .then(function () { (svFotoBekleyen[formNo] || []).shift(); svFotoBolumCiz(); sonraki(); });
+    };
+    sonraki();
+  }
+  function svFotoAl(id) {
+    if (svFotoOnbellek[id]) return Promise.resolve(svFotoOnbellek[id]);
+    return fetch(API_URL + '?islem=servisFoto&id=' + encodeURIComponent(id) + '&pin=' + encodeURIComponent(durum.pin)).then(function (x) { return x.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.hata); return (svFotoOnbellek[id] = 'data:image/jpeg;base64,' + j.foto.veri); });
+  }
+  function svFotoYerlestir() {
+    var d = el('svDetay'); if (!d || !svAktif) return;
+    var b = document.createElement('div'); b.id = 'svFotoBolum';
+    var hedef = Array.prototype.filter.call(d.querySelectorAll('.bolumBaslik'), function (x) { return /İşlem geçmişi/i.test(x.textContent); })[0];
+    if (hedef) d.insertBefore(b, hedef); else d.appendChild(b);
+    svFotoBolumCiz();
+  }
+  function svFotoBolumCiz() {
+    var b = el('svFotoBolum'), k = svAktif; if (!b || !k) return;
+    var f = k.fotolar || [], bek = svFotoBekleyen[k.formNo] || svFotoBekleyen[k.eskiNo] || [];
+    var acik = k.durum !== 'KAPANDI' || true, ekle = svFotoYetki() && f.length + bek.length < SV_FOTO_MAX;
+    if (!f.length && !bek.length && !svFotoYetki()) { b.innerHTML = ''; return; }
+    b.innerHTML = '<div class="bolumBaslik">Fotoğraflar (' + f.length + '/' + SV_FOTO_MAX + ')</div>' +
+      '<div class="svFotoIzgara">' + f.map(function (x, i) {
+        return '<div class="svFoto yukleniyor" data-id="' + esc(x.id) + '" onclick="svFotoAc(' + i + ')" title="' + esc(x.tarih + ' · ' + x.kisi) + '"><img alt=""></div>';
+      }).join('') + bek.map(function (u) { return '<div class="svFoto yukleniyor"><img src="' + u + '" alt=""></div>'; }).join('') + '</div>' +
+      (ekle ? '<div class="satir svFotoDugD"><div><button class="btn ikincil" style="margin-top:0" onclick="svFotoSec(\'detay\', true)">📷 Fotoğraf çek</button></div><div><button class="btn ikincil" style="margin-top:0" onclick="svFotoSec(\'detay\', false)">🖼 Galeriden ekle</button></div></div>' : '') +
+      (!f.length && !bek.length ? '<div style="font-size:12px;color:#6b7488;margin-top:4px">Henüz fotoğraf yok.</div>' : '');
+    f.forEach(function (x) {
+      svFotoAl(x.id).then(function (url) {
+        var c = b.querySelector('.svFoto[data-id="' + x.id + '"]'); if (!c) return;
+        c.querySelector('img').src = url; c.classList.remove('yukleniyor');
+      }).catch(function () { var c = b.querySelector('.svFoto[data-id="' + x.id + '"]'); if (c) { c.classList.remove('yukleniyor'); c.innerHTML = '<div style="font-size:11px;padding:8px;color:#a8221a">Açılamadı</div>'; } });
+    });
+  }
+  var svDetayAcF = svDetayAc;
+  svDetayAc = function () { var x = svDetayAcF.apply(this, arguments); try { svFotoYerlestir(); } catch (e) { console.log(e); } return x; };
+  // Büyütme
+  function svFotoAc(i) { svFotoAcik = i; el('svFotoBuyuk').classList.add('acik'); svFotoGoster(); }
+  function svFotoGoster() {
+    var k = svAktif, f = (k && k.fotolar) || [], x = f[svFotoAcik]; if (!x) { svFotoKapat(); return; }
+    el('fbBaslik').textContent = k.formNo + ' · ' + (svFotoAcik + 1) + '/' + f.length + ' · ' + x.tarih + ' · ' + x.kisi;
+    el('fbResim').src = svFotoOnbellek[x.id] || ''; el('fbIndir').removeAttribute('href');
+    el('fbIndir').download = k.formNo + '_foto' + (svFotoAcik + 1) + '.jpg';
+    svFotoAl(x.id).then(function (u) { if (f[svFotoAcik] === x) { el('fbResim').src = u; el('fbIndir').href = u; } });
+    el('fbSil').classList.toggle('gizli', !svFotoYetki());
+    document.querySelectorAll('#svFotoBuyuk .fbOk').forEach(function (b) { b.style.visibility = f.length > 1 ? 'visible' : 'hidden'; });
+  }
+  function svFotoGit(d) { var n = ((svAktif && svAktif.fotolar) || []).length; if (!n) return; svFotoAcik = (svFotoAcik + d + n) % n; svFotoGoster(); }
+  function svFotoKapat() { el('svFotoBuyuk').classList.remove('acik'); el('fbResim').src = ''; }
+  function svFotoSil() {
+    var k = svAktif, x = k && (k.fotolar || [])[svFotoAcik]; if (!x) return;
+    if (!confirm('Bu fotoğraf silinsin mi?')) return;
+    svApiPost({ islem: 'servisFotoSil', formNo: k.formNo, id: x.id }).then(function (r) {
+      var yk = r.kayit; svKayitlar = svKayitlar.map(function (y) { return y.formNo === yk.formNo ? yk : y; }); svAktif = yk;
+      svFotoKapat(); svFotoBolumCiz();
+    }).catch(function (e) { alert('Silinemedi: ' + e.message); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!el('svFotoBuyuk').classList.contains('acik')) return;
+    if (e.key === 'Escape') svFotoKapat(); else if (e.key === 'ArrowLeft') svFotoGit(-1); else if (e.key === 'ArrowRight') svFotoGit(1);
+  });
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -4765,7 +4925,7 @@
   .surumBant.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261207122405';
+  var UYG_SURUM = '20261207124450';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
