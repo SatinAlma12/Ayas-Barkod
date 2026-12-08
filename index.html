@@ -1887,7 +1887,7 @@
   function raporYukle() {
     var t = raporTuru;
     if (!raporSifre) { raporKilitGoster(''); return; }
-    el('raporBilgi').textContent = 'Yükleniyor…'; el('raporListe').innerHTML = ''; el('fisSilBtn').classList.add('gizli');
+    if (!window.canliSesMod) { el('raporBilgi').textContent = 'Yükleniyor…'; el('raporListe').innerHTML = ''; el('fisSilBtn').classList.add('gizli'); }
     var q = '?islem=rapor&tur=' + t + '&pin=' + encodeURIComponent(durum.pin) + '&rs=' + encodeURIComponent(raporSifre);
     if (t === 'hareket' || t === 'sayim' || t === 'iade') q += '&bas=' + el('tarihBas').value + '&bit=' + el('tarihBit').value;
     fetch(API_URL + q).then(function (r) { return r.json(); }).then(function (j) {
@@ -2333,7 +2333,7 @@
     el('svBaslik').textContent = 'Servis kayıtları'; svGoster('liste'); svListeCiz();
   }
   function svYukle() {
-    el('svBilgi').textContent = 'Yükleniyor…'; svYukleniyor = true;
+    if (!window.canliSesMod) el('svBilgi').textContent = 'Yükleniyor…'; svYukleniyor = true;
     return svApiGet(el('svKapali').checked).then(function (l) { svKayitlar = l; svYukleniyor = false; svListeCiz(); })
       .catch(function (e) { svYukleniyor = false; el('svBilgi').textContent = 'Kayıtlar alınamadı: ' + e.message; });
   }
@@ -3279,7 +3279,7 @@
     if (!el('siparisEkran') || el('siparisEkran').classList.contains('gizli') || !el('spForm').classList.contains('gizli') || document.hidden) return;
     if (Date.now() - spSonYukle > 8000) spYukle();
   }
-  setInterval(function () { if (Date.now() - spSonYukle > 45000) spOtomatik(); }, 5000);
+  setInterval(function () { if (Date.now() - spSonYukle > 300000) spOtomatik(); }, 5000);
   window.addEventListener('focus', spOtomatik);
   document.addEventListener('visibilitychange', spOtomatik);
   function spYetki() { return yetkiVar('siparis_gor') || yetkiVar('siparis_duzenle'); }
@@ -4631,7 +4631,7 @@
       panelZaman = 0; etDosyaNo = ''; etGun = ''; etYukle();
     }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Silinemedi: ' + e.message.replace(/^HAZIR: /, ''); });
   }
-  setInterval(function () { if (!el('eticEkran').classList.contains('gizli') && el('etModal').classList.contains('gizli') && !document.hidden && Date.now() - etSonYukle > 45000) etYukle(); }, 5000);
+  setInterval(function () { if (!el('eticEkran').classList.contains('gizli') && el('etModal').classList.contains('gizli') && !document.hidden && Date.now() - etSonYukle > 300000) etYukle(); }, 5000);
   function etGunYaz(g) { var p = String(g).split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0].slice(2) : g; }
   function etDurumHtml(x) {
     if (x.durum === 'HAZIR') return '<span class="etDurum haz">✓ Hazır</span>';
@@ -6246,6 +6246,89 @@
   }, true);
 </script>
 <script>
+  /* ===== Canlı yenileme ===== */
+  var CANLI_SN = 15, canliSon = null, canliBekleyen = {}, canliCalisiyor = false, canliHata = 0;
+  function canliGorunur(id) { var e = el(id); return !!(e && !e.classList.contains('gizli') && e.offsetParent !== null); }
+  function canliMesgul() {
+    // kullanıcı bir şey yazıyor / pencere açık / kamera açık → araya girme
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio' && a.id !== 'raporAra' && a.id !== 'spAra' && a.id !== 'etAra') return true;
+    if (typeof akis !== 'undefined' && akis) return true;
+    if (el('dzPerde') || el('ukPerde') || el('gkPerde')) return true;
+    if (el('etModal') && !el('etModal').classList.contains('gizli')) return true;
+    if (el('spForm') && !el('spForm').classList.contains('gizli')) return true;
+    if (document.querySelector('.fmArka:not(.gizli)')) return true;
+    return false;
+  }
+  function canliToast(t) {
+    var d = el('canliToast'); if (!d) { d = document.createElement('div'); d.id = 'canliToast'; document.body.appendChild(d); }
+    d.textContent = t; d.classList.add('acik'); clearTimeout(d._t); d._t = setTimeout(function () { d.classList.remove('acik'); }, 1800);
+  }
+  function canliSessiz(fn) {
+    var y = window.scrollY; window.canliSesMod = true;
+    var son = function () { window.canliSesMod = false; setTimeout(function () { if (Math.abs(window.scrollY - y) > 5) window.scrollTo(0, y); }, 30); };
+    try { var pr = fn(); if (pr && pr.then) pr.then(son, son); else setTimeout(son, 2500); } catch (e) { son(); }
+  }
+  // değişen alanlar → açık ekranı yenile
+  function canliUygula() {
+    var a = canliBekleyen, yap = [];
+    if (!Object.keys(a).length || canliMesgul()) return;
+    if ((a.stok || a.servis) && canliGorunur('anaPanel')) yap.push(['Ana sayfa', function () { return panelYukle(true); }]);
+    if ((a.stok || a.servis) && canliGorunur('raporlar') && typeof raporSifre !== 'undefined' && raporSifre) yap.push(['Rapor', function () { raporVeri = {}; return raporYukle(); }]);
+    if ((a.siparis || a.stok) && canliGorunur('siparisEkran')) yap.push(['Siparişler', function () { return spYukle(); }]);
+    if ((a.etic || a.stok) && canliGorunur('eticEkran')) yap.push(['E-Ticaret', function () { return etYukle(); }]);
+    if (a.servis && canliGorunur('servisEkran')) {
+      if (canliGorunur('svListe')) yap.push(['Servis', function () { return svYukle(); }]);
+      else if (canliGorunur('svDetay') && svAktif) {
+        var no = svAktif.formNo;
+        svApiGet(false).then(function (l) {
+          svKayitlar = l;
+          var y = l.filter(function (k) { return k.formNo === no; })[0];
+          if (y && svAktif && svAktif.formNo === no && JSON.stringify(y.log || []) !== JSON.stringify(svAktif.log || []) && !el('canliSvBant')) {
+            var b = document.createElement('div'); b.className = 'canliBant'; b.id = 'canliSvBant';
+            b.innerHTML = '🔄 Bu kayıt başka biri tarafından güncellendi.<button class="btn" type="button" onclick="svDetayAc(\'' + esc(no) + '\')">Yenile</button>';
+            el('svDetay').insertBefore(b, el('svDetay').firstChild);
+          }
+        }).catch(function () {});
+      }
+    }
+    if (a.satis && canliGorunur('satisEkran') && typeof sat !== 'undefined' && sat.sek === 'liste') yap.push(['Proformalar', function () { return satListeYukle(true); }]);
+    canliBekleyen = {};
+    yap.forEach(function (x) { canliSessiz(x[1]); });
+    if (yap.length) canliToast('🔄 ' + yap.map(function (x) { return x[0]; }).join(', ') + ' güncellendi');
+  }
+  function canliKontrol() {
+    if (canliCalisiyor || document.hidden || !durum.pin || !el('girisEkrani').classList.contains('gizli')) return;
+    canliCalisiyor = true;
+    fetch(API_URL + '?islem=degisim&pin=' + encodeURIComponent(durum.pin)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { oturumHatasi(j.hata); throw new Error(j.hata); }
+      canliHata = 0; canliNoktaYaz(true);
+      if (canliSon) Object.keys(j.d).forEach(function (k) { if (j.d[k] !== canliSon[k]) canliBekleyen[k] = 1; });
+      canliSon = j.d;
+      canliUygula();
+    }).catch(function () { canliHata++; if (canliHata >= 2) canliNoktaYaz(false); })
+      .then(function () { canliCalisiyor = false; });
+  }
+  function canliNoktaYaz(ok) {
+    var n = el('canliNokta');
+    if (!n) { var h = el('sayfaBaslik'); if (!h) return; n = document.createElement('span'); n.id = 'canliNokta'; h.parentNode.insertBefore(n, h.nextSibling); }
+    n.className = ok ? '' : 'kopuk'; n.innerHTML = '<i></i>' + (ok ? 'Canlı' : 'Bağlantı yok');
+    n.title = ok ? 'Değişiklikler ' + CANLI_SN + ' sn içinde kendiliğinden ekrana gelir' : 'Sunucuya ulaşılamıyor; tekrar denenecek';
+  }
+  // kendi yaptığımız kayıtta "başkası değiştirdi" uyarısı çıkmasın diye: kendi POST'umuzdan sonra sayaçları hemen tazele
+  var apiCanli = api;
+  api = function (yontem, veri) {
+    var pr = apiCanli.apply(this, arguments);
+    if (yontem === 'POST' && veri && veri.islem !== 'giris') pr.then(function () { setTimeout(function () { canliSon = null; canliKontrol(); }, 300); }, function () {});
+    return pr;
+  };
+  setInterval(canliKontrol, CANLI_SN * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) canliKontrol(); });
+  window.addEventListener('focus', function () { setTimeout(canliUygula, 400); });
+  document.addEventListener('focusout', function () { setTimeout(canliUygula, 600); });
+  setTimeout(canliKontrol, 4000);
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6416,9 +6499,18 @@
   .ukSatir.bek { background: #fffbea; }
   .ukBolum { font-size: 14px; font-weight: 800; color: #1f3f8f; margin: 16px 0 6px; }
   @media (max-width: 640px) { .ukSatir { grid-template-columns: 1fr auto; } .ukSatir .t { grid-column: 1; } .ukSatir .tur { grid-column: 2; grid-row: 1; } .ukSatir .d { grid-column: 1 / 3; } .ukSatir .e { grid-column: 1 / 3; text-align: left; } .ukSatir .e div { display: inline-block; margin-right: 10px; } }
+
+  #canliNokta { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #b9f3c9; margin-left: 10px; vertical-align: middle; opacity: .9; }
+  #canliNokta i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 0 rgba(61,220,132,.7); animation: canliNabiz 2s infinite; }
+  #canliNokta.kopuk { color: #ffd2cc; } #canliNokta.kopuk i { background: #ff7a6b; animation: none; }
+  @keyframes canliNabiz { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.6); } 70% { box-shadow: 0 0 0 7px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
+  #canliToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: #1f3f8f; color: #fff; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 20px; box-shadow: 0 6px 20px rgba(0,0,0,.25); opacity: 0; transition: all .25s; z-index: 9050; pointer-events: none; }
+  #canliToast.acik { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .canliBant { background: #fff4e5; border: 1px solid #f3c47a; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  .canliBant button { margin: 0 0 0 auto; width: auto; padding: 6px 12px; }
 </style>
 <script>
-  var UYG_SURUM = '20261208150945';
+  var UYG_SURUM = '20261208153046';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
