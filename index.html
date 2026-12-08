@@ -6091,7 +6091,38 @@
       if (j.sonuc.stok) stok = j.sonuc.stok;
       var m = el('svAdimMesaj'); m.className = 'mesaj ok';
       m.textContent = '✓ Geri yüklendi: ' + j.sonuc.satirlar.join(' · ') + '. Şimdi adımı tekrar deneyin.';
-    }).catch(function (e) { b.disabled = false; b.textContent = '↩ Silinmiş servis hareketini geri yükle'; var m = el('svAdimMesaj'); m.className = 'mesaj hata'; m.textContent = e.message; });
+    }).catch(function (e) { b.disabled = false; b.textContent = '↩ Silinmiş servis hareketini geri yükle'; var m = el('svAdimMesaj'); m.className = 'mesaj hata'; m.textContent = e.message; svTeshisGoster(m); });
+  }
+  // Stok nereye gitti? Ürünün İADE / ARIZALI hareketleri + eksik giriş butonu
+  function svTeshisGoster(m) {
+    var k = svAktif; if (!k) return;
+    var d = document.createElement('div'); d.className = 'svTeshis'; d.textContent = 'Hareketler inceleniyor…'; m.appendChild(d);
+    api('POST', { pin: durum.pin, islem: 'servisStokTeshis', formNo: k.formNo }).then(function (j) {
+      var t = j.sonuc, kodlar = Object.keys(t.gereken);
+      var disari = t.hareketler.filter(function (h) { return !h.bu && (h.kaynak === t.yer || h.tur === 'SAYIM'); });
+      d.innerHTML = '<b>' + esc(t.yer) + ' deposu:</b> ' + kodlar.map(function (kd) { return esc(kd) + ' — gereken ' + t.gereken[kd] + ', mevcut ' + t.mevcut[kd]; }).join(' · ') +
+        (t.kayitFisVar ? '' : '<div style="color:#a8221a;margin-top:4px"><b>Bu kaydın kabul girişi Hareketler\'de hiç yok.</b></div>') +
+        '<div style="margin-top:6px;font-weight:700">Ürünün son ' + esc(t.yer) + ' / ARIZALI hareketleri:</div>' +
+        '<div class="svTsListe">' + (t.hareketler.length ? t.hareketler.map(function (h) {
+          var kotu = !h.bu && (h.kaynak === t.yer || h.tur === 'SAYIM');
+          return '<div class="' + (kotu ? 'kotu' : h.bu ? 'bu' : '') + '">' + esc(h.tarih) + ' · <b>' + esc(h.fis) + '</b> · ' + esc(h.tur) + ' · ' + esc(h.kaynak) + ' → ' + esc(h.hedef) + ' · ' + h.adet + '× ' + esc(h.kod) +
+            (h.bu ? ' <i>(bu kayıt)</i>' : '') + (h.okutan ? ' · ' + esc(h.okutan) : '') + (h.not ? '<br><small>' + esc(h.not) + '</small>' : '') + '</div>';
+        }).join('') : '<div>Hareket yok.</div>') + '</div>' +
+        (disari.length ? '<div class="svTsUyari">⚠ Bu ürün ' + esc(t.yer) + ' deposundan başka bir hareketle çıkmış (kırmızı satırlar). Önce o hareketi kontrol edin: yanlışsa Raporlar\'dan silin / düzeltin, ürün gerçekten oraya gittiyse servis kaydını oradan yönetin. Aşağıdaki butonu kullanırsanız stok <b>iki kez</b> sayılabilir.</div>' : '') +
+        '<label style="margin-top:8px">Sebep (eksik giriş için)</label><input type="text" id="svEksikSebep" placeholder="Örn. ürün fiziken İADE rafında, kabul girişi eksik">' +
+        '<button class="btn ikincil" type="button" style="margin-top:6px" onclick="svEksikGiris(this)">➕ Eksik kadar ' + esc(t.yer) + ' girişi yap ve devam et</button>';
+    }).catch(function (e) { d.textContent = 'İncelenemedi: ' + e.message; });
+  }
+  function svEksikGiris(b) {
+    var k = svAktif, sebep = (el('svEksikSebep').value || '').trim();
+    if (!sebep) { el('svEksikSebep').focus(); return; }
+    if (!confirm(k.formNo + ' için eksik adet kadar düzeltme girişi yapılsın mı?\n\nSadece ürün fiziken elinizdeyse ve stok başka bir depoya gerçekten gitmediyse kullanın.')) return;
+    b.disabled = true; b.textContent = 'Kaydediliyor…';
+    api('POST', { pin: durum.pin, islem: 'servisEksikGiris', formNo: k.formNo, sebep: sebep }).then(function (j) {
+      if (j.sonuc.stok) stok = j.sonuc.stok;
+      var m = el('svAdimMesaj'); m.className = 'mesaj ok';
+      m.textContent = '✓ ' + j.sonuc.yer + ' deposuna giriş yapıldı: ' + j.sonuc.eksik.map(function (x) { return x.adet + '× ' + x.kod; }).join(', ') + '. Şimdi adımı tekrar deneyin.';
+    }).catch(function (e) { b.disabled = false; b.textContent = 'Tekrar dene'; alert(e.message); });
   }
 </script>
 <script>
@@ -6265,6 +6296,13 @@
 
   #kameraKutu { z-index: 9500; }   /* kamera her pencerenin (E-Ticaret sipariş penceresi dahil) üstünde açılır */
 
+  .svTeshis { margin-top: 10px; padding: 10px; background: #fff; border: 1px solid #e6c3c0; border-radius: 10px; color: #1d2433; font-size: 13px; }
+  .svTsListe { max-height: 260px; overflow-y: auto; margin-top: 4px; border: 1px solid #eef1f6; border-radius: 8px; }
+  .svTsListe > div { padding: 6px 8px; border-bottom: 1px solid #eef1f6; }
+  .svTsListe > div.kotu { background: #fdecea; }
+  .svTsListe > div.bu { background: #eef6ff; }
+  .svTsUyari { margin-top: 8px; background: #fff4e5; border: 1px solid #f3c47a; border-radius: 8px; padding: 8px; }
+
   #etOzet { margin: 0 0 12px; }
   .etDonem { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .etDonem button { border: 1px solid #d5dcea; background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: #1d2433; }
@@ -6281,7 +6319,7 @@
   @media (max-width: 640px) { .etOzBant { grid-template-columns: 1fr 1fr; } .etOzBant > div:nth-child(3) { border-left: 0; } .etOzBant > div:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.14); } }
 </style>
 <script>
-  var UYG_SURUM = '20261208143320';
+  var UYG_SURUM = '20261208144324';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
