@@ -2812,7 +2812,7 @@
       });
       if (r.eski) { svDetayAc(r.kayit.formNo, r.eski.formNo + ' kapandı, ' + r.kayit.formNo + ' arıza kaydı açıldı (garanti dışı). Ürün İADE → ARIZALI aktarıldı.'); return; }
       svDetayAc(r.kayit.formNo, 'Kaydedildi — yeni durum: ' + r.kayit.durum + (r.kayit.eskiNo && istek.adim === 'turSec' ? ' · Form no ' + r.kayit.eskiNo + ' → ' + r.kayit.formNo : ''));
-    }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; });
+    }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; svGeriYukleTeklif(m, e.message); });
   }
 
   // ---- Yazdırma: firmanın form düzeninde A4 ----
@@ -6074,6 +6074,26 @@
   etKapat = function () { var r = etKapatAA.apply(this, arguments); if (typeof akis !== 'undefined' && akis && kameraModu === 'etic') kameraKapat(); return r; };
 </script>
 <script>
+  /* ===== Servis: silinmiş stok hareketini geri yükleme ===== */
+  function svGeriYukleTeklif(m, hata) {
+    if (!/Stok yetersiz/.test(hata || '') || !svAktif || !(durum.ben && durum.ben.admin)) return;
+    var d = document.createElement('div'); d.style.cssText = 'margin-top:8px;font-size:13px;color:#4a2a00';
+    d.innerHTML = 'Servis kaydının kabul girişi Raporlar\'dan silinmiş olabilir. ' +
+      '<button class="btn ikincil" type="button" style="margin-top:6px" onclick="svGeriYukle(this)">↩ Silinmiş servis hareketini geri yükle</button>';
+    m.appendChild(d);
+  }
+  function svGeriYukle(b) {
+    var k = svAktif; if (!k) return;
+    if (!confirm(k.formNo + ' kaydına ait, Raporlar\'dan silinmiş stok hareketleri "Silinenler" arşivinden geri yüklensin mi?')) return;
+    b.disabled = true; b.textContent = 'Geri yükleniyor…';
+    api('POST', { pin: durum.pin, islem: 'servisHareketGeriYukle', formNo: k.formNo }).then(function (j) {
+      if (j.sonuc.stok) stok = j.sonuc.stok;
+      var m = el('svAdimMesaj'); m.className = 'mesaj ok';
+      m.textContent = '✓ Geri yüklendi: ' + j.sonuc.satirlar.join(' · ') + '. Şimdi adımı tekrar deneyin.';
+    }).catch(function (e) { b.disabled = false; b.textContent = '↩ Silinmiş servis hareketini geri yükle'; var m = el('svAdimMesaj'); m.className = 'mesaj hata'; m.textContent = e.message; });
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6194,7 +6214,7 @@
   #kameraKutu { z-index: 9500; }   /* kamera her pencerenin (E-Ticaret sipariş penceresi dahil) üstünde açılır */
 </style>
 <script>
-  var UYG_SURUM = '20261208141849';
+  var UYG_SURUM = '20261208143000';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
