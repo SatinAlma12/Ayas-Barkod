@@ -1013,6 +1013,7 @@
     <div class="spUst"><strong>E-Ticaret Kargoları</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn etYukleYetki" onclick="el('etDosya').click()">⬆ Excel Yükle</button><button class="btn ikincil" onclick="etYukle()" aria-label="Yenile">↻</button></div></div>
     <input type="file" id="etDosya" accept=".xlsx,.xls" class="gizli" onchange="etExcel(this)">
     <div id="etMesaj" class="mesaj"></div>
+    <div id="etOzet" class="gizli"></div>
     <div id="etDosyalar"><div class="bos">Yükleniyor…</div></div>
     <div id="etIcerik" class="gizli">
       <div class="etDosyaUst"><button class="btn ikincil etGeri" onclick="etDosyaAc('')">← Dosyalar</button><div class="etDosyaAd"><b id="etDosyaAd"></b><small id="etDosyaBilgi"></small></div><button class="btn ikincil etSilBtn etYukleYetki" onclick="etDosyaSil()">🗑 Dosyayı Sil</button></div>
@@ -6094,6 +6095,57 @@
   }
 </script>
 <script>
+  /* ===== E-Ticaret özet bandı ===== */
+  var etOzD = (function () { try { return localStorage.getItem('etOzDonem') || 'bugun'; } catch (e) { return 'bugun'; } })(), etOzBas = '', etOzBit = '';
+  function etOzG(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function etOzAralik() {
+    var b = new Date(), y = b.getFullYear(), m = b.getMonth(), bug = etOzG(b);
+    switch (etOzD) {
+      case 'bugun': return [bug, bug];
+      case 'dun': var d = new Date(y, m, b.getDate() - 1); return [etOzG(d), etOzG(d)];
+      case 'hafta': var g = (b.getDay() + 6) % 7; return [etOzG(new Date(y, m, b.getDate() - g)), bug];
+      case 'ay': return [etOzG(new Date(y, m, 1)), bug];
+      case 'gecenay': return [etOzG(new Date(y, m - 1, 1)), etOzG(new Date(y, m, 0))];
+      case 'yil': return [y + '-01-01', bug];
+      case 'ozel': return [etOzBas || '0000-00-00', etOzBit || '9999-99-99'];
+      default: return ['0000-00-00', '9999-99-99'];
+    }
+  }
+  function etOzSec(d) { etOzD = d; try { localStorage.setItem('etOzDonem', d); } catch (e) {} etOzetCiz(); }
+  function etOzOzel() { etOzBas = el('etOzBas').value; etOzBit = el('etOzBit').value; etOzD = 'ozel'; etOzetCiz(); }
+  function etOzetCiz() {
+    var k = el('etOzet'), v = etVeri; if (!k) return;
+    if (!v || etDosyaNo || !v.ozet) { k.classList.add('gizli'); return; }
+    var a = etOzAralik(), ic = function (g) { return g && g >= a[0] && g <= a[1]; };
+    var gel = { n: 0, adet: 0 }, git = { n: 0, adet: 0 }, bek = { n: 0, adet: 0 }, kap = { n: 0, adet: 0 }, pz = {};
+    v.ozet.forEach(function (x) {
+      if (ic(x[0])) {
+        gel.n++; gel.adet += x[2];
+        if (x[1] === 'B') { bek.n++; bek.adet += x[2]; } else if (x[1] === 'K') { kap.n++; kap.adet += x[2]; }
+        var p = x[3] || 'Diğer'; pz[p] = pz[p] || { n: 0, adet: 0 }; pz[p].n++; pz[p].adet += x[2];
+      }
+      if (x[1] === 'H' && ic(x[4])) { git.n++; git.adet += x[2]; }
+    });
+    var S = function (n) { return spSayi ? spSayi(n) : n; };
+    var DON = [['bugun', 'Bugün'], ['dun', 'Dün'], ['hafta', 'Bu Hafta'], ['ay', 'Bu Ay'], ['gecenay', 'Geçen Ay'], ['yil', 'Bu Yıl'], ['hepsi', 'Tümü']];
+    var tr = function (g) { return g.split('-').reverse().join('.'); };
+    var aralikYazi = etOzD === 'hepsi' ? 'tüm zamanlar' : (a[0] === a[1] ? tr(a[0]) : tr(a[0]) + ' – ' + tr(a[1]));
+    var pzl = Object.keys(pz).sort(function (x, y) { return pz[y].n - pz[x].n; });
+    k.innerHTML = '<div class="etDonem">' + DON.map(function (d) { return '<button type="button" class="' + (etOzD === d[0] ? 'secili' : '') + '" onclick="etOzSec(\'' + d[0] + '\')">' + d[1] + '</button>'; }).join('') +
+      '<input type="date" id="etOzBas" value="' + (etOzD === 'ozel' ? etOzBas : '') + '" onchange="etOzOzel()" title="Başlangıç"><input type="date" id="etOzBit" value="' + (etOzD === 'ozel' ? etOzBit : '') + '" onchange="etOzOzel()" title="Bitiş"></div>' +
+      '<div class="etOzBant">' +
+        '<div><span>Gelen sipariş · ' + esc(aralikYazi) + '</span><b>' + S(gel.n) + '</b><small>' + S(gel.adet) + ' adet</small></div>' +
+        '<div><span>Giden (hazırlanıp düşülen)</span><b>' + S(git.n) + '</b><small>' + S(git.adet) + ' adet</small></div>' +
+        '<div><span>Bekleyen</span><b>' + S(bek.n) + '</b><small>' + S(bek.adet) + ' adet</small></div>' +
+        '<div><span>Kapalı (iptal / sorunlu)</span><b>' + S(kap.n) + '</b><small>' + S(kap.adet) + ' adet</small></div>' +
+      '</div>' +
+      (pzl.length ? '<div class="etOzPz">Pazaryeri: ' + pzl.map(function (p) { return '<b>' + esc(p) + '</b> ' + pz[p].n + ' sipariş / ' + S(pz[p].adet) + ' adet'; }).join(' · ') + '</div>' : '');
+    k.classList.remove('gizli');
+  }
+  var etCizOz = etCiz;
+  etCiz = function () { var r = etCizOz.apply(this, arguments); etOzetCiz(); return r; };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6212,9 +6264,24 @@
   #ihBolge > #spToplam { margin: 2px 0 12px; }
 
   #kameraKutu { z-index: 9500; }   /* kamera her pencerenin (E-Ticaret sipariş penceresi dahil) üstünde açılır */
+
+  #etOzet { margin: 0 0 12px; }
+  .etDonem { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .etDonem button { border: 1px solid #d5dcea; background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: #1d2433; }
+  .etDonem button.secili { background: #2251c9; border-color: #2251c9; color: #fff; }
+  .etDonem input[type=date] { width: auto; margin: 0; padding: 6px 8px; font-size: 13px; }
+  .etOzBant { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: #1f3f8f; color: #fff; border-radius: 12px; overflow: hidden; }
+  .etOzBant > div { padding: 12px 16px; border-left: 1px solid rgba(255,255,255,.14); }
+  .etOzBant > div:first-child { border-left: 0; }
+  .etOzBant span { display: block; font-size: 12px; color: #c9d6f5; font-weight: 600; }
+  .etOzBant b { font-size: 22px; font-weight: 800; }
+  .etOzBant small { display: block; font-size: 13px; color: #e5ecfb; }
+  .etOzPz { font-size: 12px; color: #4b5a6b; margin-top: 6px; }
+  .etOzPz b { color: #1d2433; }
+  @media (max-width: 640px) { .etOzBant { grid-template-columns: 1fr 1fr; } .etOzBant > div:nth-child(3) { border-left: 0; } .etOzBant > div:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.14); } }
 </style>
 <script>
-  var UYG_SURUM = '20261208143000';
+  var UYG_SURUM = '20261208143320';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
