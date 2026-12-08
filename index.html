@@ -6003,7 +6003,7 @@
   /* ===== İhracat kartları: müşteri / ülke ===== */
   function spToplamYer() {
     var t = el('spToplam'); if (!t) return;
-    if (spMod === 'ihracat') { var k = el('ihKartlar'); if (k && t.previousElementSibling !== k) k.parentNode.insertBefore(t, k.nextSibling); }
+    if (spMod === 'ihracat') { var k = el('ihKartlar'); if (k && t.nextElementSibling !== k) k.parentNode.insertBefore(t, k); }
     else { var l = el('spListe'); if (l && t.nextElementSibling !== l) l.parentNode.insertBefore(t, l); }
   }
   var spToplamCizIK = spToplamCiz;
@@ -6166,10 +6166,10 @@
   .ihKart b .ihUlke { color: #2b56c4; font-weight: 800; }
   .ihKart b .ihAyrac { color: #9aa6bd; font-weight: 400; margin: 0 4px; }
   .ihKart.bosUlke { opacity: .75; }
-  #ihBolge > #spToplam { margin: 10px 0 4px; }
+  #ihBolge > #spToplam { margin: 2px 0 12px; }
 </style>
 <script>
-  var UYG_SURUM = '20261208134950';
+  var UYG_SURUM = '20261208135331';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
