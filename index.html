@@ -952,6 +952,7 @@
     <div id="svPersonel" class="gizli">
       <div style="font-size:13px;color:#5b6475;margin-bottom:8px">Her kişi kendi kullanıcı adı ve şifresiyle girer; yaptığı işlemlerde adı otomatik yazılır. Kişiye dokunup açın, yetkilerini tek tek işaretleyin ya da hazır şablonla başlayın. Şifre yalnızca doldurulursa değişir. Kullanıcı adı boş bırakılan kişi giriş yapamaz, sadece listelerde (örn. satış temsilcisi seçimi) görünür. Değişiklikler <b>Kaydet</b>'e basınca geçerli olur.</div>
       <div id="pListe"></div>
+      <div class="gkUst"><button class="btn ikincil" type="button" onclick="gkAc('')">🔐 Giriş kayıtları</button><button class="btn ikincil" type="button" style="color:#a8221a" onclick="oturumKapat('*')">⛔ Herkesin oturumunu kapat</button></div>
       <button class="btn ikincil" onclick="personelSatir()">+ Kullanıcı ekle</button>
       <button class="btn" onclick="personelKaydet()">Kaydet</button>
       <div id="pMesaj" class="mesaj"></div>
@@ -1371,7 +1372,7 @@
     var kadi = el('kadiGir').value.trim().toLocaleLowerCase('tr-TR'), sifre = el('sifreGir').value;
     if (!kadi || !sifre) { girisGoster('Kullanıcı adı ve şifreyi yazın.'); return; }
     var m = el('girisMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Giriş yapılıyor…'; el('girisBtn').disabled = true;
-    api('POST', { islem: 'giris', kadi: kadi, sifre: sifre }).then(function (j) {
+    api('POST', { islem: 'giris', kadi: kadi, sifre: sifre, cihaz: cihazAdi() }).then(function (j) {
       durum.pin = j.sonuc.anahtar; durum.ben = j.sonuc.kullanici; durum.okutan = durum.ben.ad; durum.kadi = kadi;
       el('sifreGir').value = ''; m.className = 'mesaj'; taslakYaz(); yukle();
     }).catch(function (e) { girisGoster(e.message); })
@@ -2590,7 +2591,7 @@
     el('pListe').innerHTML = ''; var m = el('pMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Yükleniyor…';
     fetch(API_URL + '?islem=kullanicilar&pin=' + encodeURIComponent(durum.pin)).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) { oturumHatasi(j.hata); throw new Error(j.hata); }
-      P_ETIKET = j.yetkiler || {}; P_SABLON = j.sablonlar || {};
+      P_ETIKET = j.yetkiler || {}; P_SABLON = j.sablonlar || {}; P_SON = j.sonGiris || {};
       // Listede grubu olmayan yeni yetkiler "Diğer" altında gösterilir
       var gruplu = {}; P_GRUP.forEach(function (g) { g[1].forEach(function (k) { gruplu[k] = 1; }); });
       var diger = Object.keys(P_ETIKET).filter(function (k) { return !gruplu[k]; });
@@ -2619,7 +2620,7 @@
     var y = p.yetkiler || [];
     var d = document.createElement('details'); d.className = 'pKart'; d.open = yeni || acik === true;
     d.dataset.eskiKadi = p.kadi || '';
-    d.innerHTML = '<summary><div><b class="pBas"></b><small class="pAlt"></small></div><span class="rozetK"></span></summary>' +
+    d.innerHTML = '<summary><div><b class="pBas"></b><small class="pAlt"></small>' + pSonHtml(p) + '</div><span class="rozetK"></span></summary>' +
       '<div class="ikili" style="margin-top:8px"><div><label>Ad Soyad</label><input type="text" class="pAd" autocomplete="off" oninput="pOzet(this.closest(\'.pKart\'))"></div>' +
       '<div><label>Kullanıcı adı</label><input type="text" class="pKadi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="örn. cetin" oninput="pOzet(this.closest(\'.pKart\'))"></div></div>' +
       '<div class="pGrup">Hazır şablon</div><div class="pSablon">' + Object.keys(SABLON_AD).map(function (k) { return '<button type="button" onclick="pSablon(this,\'' + k + '\')">' + SABLON_AD[k] + '</button>'; }).join('') + '</div>' +
@@ -5931,6 +5932,74 @@
   satRaporCiz = function () { var x = satRaporCizF.apply(this, arguments); satRapFiltreCiz(); return x; };
 </script>
 <script>
+  /* ===== Giriş kayıtları + oturum kapatma ===== */
+  var P_SON = {};
+  function cihazAdi() {
+    var u = navigator.userAgent || '', os = /iPhone|iPod/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X|Macintosh/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Bilinmeyen';
+    var tr = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Tarayıcı';
+    var m = (u.match(/Android [\d.]+; ([^;)]+)/) || [])[1];
+    return os + ' · ' + tr + (m && !/^K$|wv/.test(m) ? ' · ' + m.trim().slice(0, 30) : '');
+  }
+  function gkTarih(iso) { var d = new Date(iso); if (isNaN(d)) return iso || ''; return d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); }
+  function pSonHtml(p) {
+    if (!p || !p.kadi) return '<small class="pSon"></small>';
+    var z = P_SON[p.kadi] || {};
+    return '<small class="pSon">' + (z.son ? 'Son giriş: ' + esc(gkTarih(z.son)) + ' · ' + esc(z.cihaz || '') : 'Henüz giriş kaydı yok') +
+      (z.hatali ? ' · <span class="uyari">⚠ son 7 günde ' + z.hatali + ' hatalı deneme</span>' : '') + '</small>';
+  }
+  // kullanıcı kartının altına oturum butonları
+  var personelSatirGK = personelSatir;
+  personelSatir = function (p, acik) {
+    var x = personelSatirGK.apply(this, arguments);
+    if (p && p.kadi) {
+      var d = el('pListe').lastElementChild, b = document.createElement('div'); b.className = 'pOturum';
+      b.innerHTML = '<button type="button" class="btn ikincil" onclick="gkAc(\'' + esc(p.kadi) + '\')">🔐 Giriş kayıtları</button>' +
+        '<button type="button" class="btn ikincil" style="color:#a8221a" onclick="oturumKapat(\'' + esc(p.kadi) + '\',\'' + esc(p.ad).replace(/'/g, '') + '\')">⛔ Tüm oturumlarını kapat</button>';
+      d.appendChild(b);
+    }
+    return x;
+  };
+  function oturumKapat(kadi, ad) {
+    var hepsi = kadi === '*', ben = durum.ben && durum.ben.kadi === kadi;
+    var soru = hepsi ? 'Sizin dışınızdaki TÜM kullanıcıların açık oturumları kapatılsın mı?\n\nHerkes bir sonraki işleminde şifresiyle yeniden giriş yapmak zorunda kalır. Şifreler değişmez.\n(Telefon çalındı / şüpheli giriş gibi acil durumlar için.)'
+      : ben ? 'Kendi DİĞER cihazlarınızdaki oturumlar kapatılsın mı?\n\nBu cihazda açık kalırsınız.'
+      : (ad || kadi) + ' kullanıcısının tüm cihazlardaki oturumu kapatılsın mı?\n\nŞifresi değişmez; tekrar giriş yapması gerekir. (Telefonu kaybolduysa şifresini de değiştirin.)';
+    if (!confirm(soru)) return;
+    var m = el('pMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Oturumlar kapatılıyor…';
+    api('POST', { islem: 'oturumKapat', pin: durum.pin, kadi: kadi, cihaz: cihazAdi() }).then(function (j) {
+      if (j.sonuc.yeniAnahtar) { durum.pin = j.sonuc.yeniAnahtar; taslakYaz(); }
+      m.className = 'mesaj ok'; m.textContent = '✓ Oturumu kapatılan: ' + j.sonuc.kapatilan.join(', ') + (j.sonuc.yeniAnahtar ? ' (bu cihazda açık kaldınız)' : '');
+    }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Kapatılamadı: ' + e.message; });
+  }
+  function gkKapat() { var p = el('gkPerde'); if (p) p.remove(); }
+  function gkAc(kadi) {
+    gkKapat();
+    var d = document.createElement('div'); d.id = 'gkPerde'; d.onclick = function (e) { if (e.target === d) gkKapat(); };
+    var kisiler = Array.prototype.map.call(document.querySelectorAll('#pListe .pKart'), function (k) { return [k.querySelector('.pKadi').value.trim(), k.querySelector('.pAd').value.trim()]; }).filter(function (x) { return x[0]; });
+    d.innerHTML = '<div id="gkKutu"><div class="bas"><h3>🔐 Giriş kayıtları</h3><select id="gkKisi" onchange="gkYukle()"><option value="">Tüm kullanıcılar</option>' +
+      kisiler.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === kadi ? ' selected' : '') + '>' + esc(x[1] + ' (' + x[0] + ')') + '</option>'; }).join('') + '</select>' +
+      '<select id="gkTur" onchange="gkCiz()"><option value="">Hepsi</option><option value="kotu">Sadece hatalı / şüpheli</option></select><button class="btn ikincil" type="button" onclick="gkKapat()">Kapat</button></div><div id="gkListe"><div class="bos">Yükleniyor…</div></div></div>';
+    document.body.appendChild(d); gkYukle();
+  }
+  var gkVeri = [];
+  function gkYukle() {
+    el('gkListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
+    fetch(API_URL + '?islem=girisKayitlari&adet=300&kadi=' + encodeURIComponent(el('gkKisi').value) + '&pin=' + encodeURIComponent(durum.pin)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { oturumHatasi(j.hata); throw new Error(j.hata); }
+      gkVeri = j.kayitlar || []; gkCiz();
+    }).catch(function (e) { el('gkListe').innerHTML = '<div class="bos">' + esc(e.message) + '</div>'; });
+  }
+  function gkCiz() {
+    var kotuMu = function (x) { return /HATALI|BİLİNMEYEN|KİLİTLİ|KAPALI/.test(x.sonuc); };
+    var l = el('gkTur').value === 'kotu' ? gkVeri.filter(kotuMu) : gkVeri;
+    el('gkListe').innerHTML = l.length ? l.map(function (x) {
+      var sinif = kotuMu(x) ? ' kotu' : x.sonuc === 'BAŞARILI' ? '' : ' bilgi';
+      return '<div class="gkSatir' + sinif + '"><span class="t">' + esc(gkTarih(x.tarih)) + '</span><span><b>' + esc(x.ad || x.kadi) + '</b> <small style="color:#5b6475">' + esc(x.kadi) + '</small></span><span class="s">' + esc(x.sonuc) + '</span>' +
+        '<span class="c">' + (x.cihaz && x.cihaz !== '—' ? esc(x.cihaz) : '') + (x.not ? (x.cihaz && x.cihaz !== '—' ? ' · ' : '') + esc(x.not) : '') + '</span></div>';
+    }).join('') : '<div class="bos">Kayıt yok.</div>';
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6021,9 +6090,30 @@
   .satRapFiltre .btn { margin: 0; padding: 10px 14px; white-space: nowrap; }
   .satRapFiltre .ozet { grid-column: 1 / -1; font-size: 12px; color: #1f3f8f; font-weight: 600; }
   @media (max-width: 760px) { .satRapFiltre { grid-template-columns: 1fr; } }
+
+  .pSon { display: block; font-size: 12px; color: #5b6475; margin-top: 2px; font-weight: 400; }
+  .pSon .uyari { color: #a8221a; font-weight: 600; }
+  .pOturum { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .pOturum .btn { margin: 0; flex: 1 1 180px; padding: 10px; font-size: 14px; }
+  .gkUst { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .gkUst .btn { margin: 0; flex: 1 1 200px; }
+  #gkPerde { position: fixed; inset: 0; background: rgba(10,20,45,.5); z-index: 120; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  #gkKutu { background: #fff; border-radius: 14px; width: 100%; max-width: 760px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  #gkKutu .bas { display: flex; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #e1e6ef; flex-wrap: wrap; }
+  #gkKutu .bas h3 { margin: 0; font-size: 16px; flex: 1 1 auto; }
+  #gkKutu .bas select { margin: 0; width: auto; min-width: 160px; }
+  #gkKutu .bas button { margin: 0; width: auto; padding: 8px 12px; }
+  #gkListe { overflow-y: auto; padding: 4px 14px 14px; }
+  .gkSatir { display: grid; grid-template-columns: 118px 1fr auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid #eef1f6; font-size: 13px; }
+  .gkSatir .t { color: #5b6475; font-variant-numeric: tabular-nums; }
+  .gkSatir .s { font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 10px; background: #e7f6ec; color: #1e7a3c; white-space: nowrap; align-self: start; }
+  .gkSatir.kotu .s { background: #fdecea; color: #a8221a; }
+  .gkSatir.bilgi .s { background: #eef1f8; color: #34446b; }
+  .gkSatir .c { grid-column: 2 / 4; color: #5b6475; font-size: 12px; }
+  @media (max-width: 560px) { .gkSatir { grid-template-columns: 1fr auto; } .gkSatir .t { grid-column: 1 / 3; } .gkSatir .c { grid-column: 1 / 3; } }
 </style>
 <script>
-  var UYG_SURUM = '20261207175110';
+  var UYG_SURUM = '20261208112950';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
