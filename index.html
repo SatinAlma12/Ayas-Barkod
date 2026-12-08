@@ -1056,10 +1056,10 @@
         </div>
         <div class="satSag">
           <div class="satBolum" style="margin-top:0">Toplam</div>
-          <div class="satIkili"><div><label for="satFiyatTipi">Fiyat tipi</label><select id="satFiyatTipi"><option value="LİSTE">Liste fiyatı</option><option value="WEB">Web fiyatı</option></select></div>
-            <div><label for="satPara">Para birimi</label><select id="satPara"><option>TL</option><option>USD</option><option>EUR</option></select></div>
+          <div class="satIkili"><div class="gizli"><label for="satFiyatTipi">Fiyat tipi</label><select id="satFiyatTipi"><option value="LİSTE">Liste fiyatı</option><option value="WEB" hidden>Web fiyatı</option></select></div>
+            <div><label for="satPara">Para birimi</label><select id="satPara"><option>TL</option><option>USD</option><option hidden>EUR</option></select></div>
             <div><label for="satKurUsd">USD kuru</label><input type="text" id="satKurUsd" inputmode="decimal"></div>
-            <div><label for="satKurEur">EUR kuru</label><input type="text" id="satKurEur" inputmode="decimal"></div>
+            <div class="gizli"><label for="satKurEur">EUR kuru</label><input type="text" id="satKurEur" inputmode="decimal"></div>
             <div class="satGenis2"><label for="satGenelIsk">Genel iskonto %</label><input type="number" id="satGenelIsk" min="0" max="100" step="0.01" inputmode="decimal" value="0"></div></div>
           <div id="satToplam" class="satToplam"></div>
           <label for="satNot">Not / ödeme / teslim şartları</label>
@@ -1102,7 +1102,7 @@
         <div><label for="satA_vergi">Vergi dairesi / no</label><input type="text" id="satA_vergi"></div>
         <div class="satGenis"><label for="satA_banka">Banka / IBAN bilgileri</label><textarea id="satA_banka" rows="3"></textarea></div>
         <div><label for="satA_gecerlilik">Teklif geçerliliği (gün)</label><input type="number" id="satA_gecerlilik" min="0"></div>
-        <div><label for="satA_fiyatTipi">Varsayılan fiyat tipi</label><select id="satA_fiyatTipi"><option value="LİSTE">Liste fiyatı</option><option value="WEB">Web fiyatı</option></select></div>
+        <div class="gizli"><label for="satA_fiyatTipi">Varsayılan fiyat tipi</label><select id="satA_fiyatTipi"><option value="LİSTE">Liste fiyatı</option><option value="WEB" hidden>Web fiyatı</option></select></div>
         <div><label for="satA_kurUsd">USD kuru (varsayılan)</label><input type="text" id="satA_kurUsd" inputmode="decimal" placeholder="örn. 48,50"></div>
         <div><label for="satA_kurEur">EUR kuru (varsayılan)</label><input type="text" id="satA_kurEur" inputmode="decimal" placeholder="örn. 52,00"></div>
         <div class="satGenis"><label for="satA_not">Yeni proformada varsayılan not</label><textarea id="satA_not" rows="2"></textarea></div>
@@ -5321,7 +5321,7 @@
     if (sat.no && sat.durum === 'TEKLİF') h += '<button class="btn ikincil" onclick="satDurumDegis(\'SATIŞ\')">✓ Müşteri onayladı → satış (stok etkilenmez)</button><button class="btn ikincil" style="color:#a8221a" onclick="satDurumDegis(\'İPTAL\')">İptal et</button>';
     if (sat.no && sat.durum !== 'TEKLİF' && (satYon() || sat.durum === 'İPTAL')) h += '<button class="btn ikincil" onclick="satDurumDegis(\'TEKLİF\')">Teklife geri al</button>';
     if (sat.no) h += '<button class="btn ikincil" onclick="satKopyala()">⧉ Kopyala (yeni proforma)</button>';
-    if (sat.no && sat.durum !== 'SATIŞ') h += '<button class="btn ikincil" style="color:#a8221a" onclick="satSil(sat.no)">🗑 Teklifi sil</button>';
+    if (sat.no && (sat.durum !== 'SATIŞ' || satYon())) h += '<button class="btn ikincil" style="color:#a8221a" onclick="satSil(sat.no)">🗑 ' + (sat.durum === 'SATIŞ' ? 'Proformayı sil' : 'Teklifi sil') + '</button>';
     h += '<button class="btn ikincil" onclick="satYeni()">+ Yeni / temizle</button>';
     el('satDug').innerHTML = h;
   }
@@ -5349,9 +5349,9 @@
     }).catch(function (e) { satMsj('Kaydedilemedi: ' + e.message, 'hata'); throw e; });
   }
   function satDurumDegis(d) {
-    var ad = { 'SATIŞ': 'müşteri onayladı olarak SATIŞ\'a geçsin?\n\nSadece satış raporlarına yansır; depo stoğundan hiçbir şey düşmez. Malın çıkışı depoda okutularak yapılır.\n\nOnaylıyor musunuz', 'İPTAL': 'iptal edilsin', 'TEKLİF': 'teklife geri alınsın' }[d];
+    var ad = { 'SATIŞ': 'müşteri onayladı olarak SATIŞ\'a geçsin?\n\nKalemler Siparişler\'e açık sipariş olarak düşer (ürüne bağlı, ayrılan 0). Depo stoğundan bir şey düşmez; çıkış depoda okutularak yapılır.\n\nOnaylıyor musunuz', 'İPTAL': 'iptal edilsin', 'TEKLİF': 'teklife geri alınsın' }[d];
     var devam = function () {
-      return satPost({ islem: 'proformaDurum', no: sat.no, durum: d }).then(function (j) { sat.durum = j.sonuc.durum; satProformaGuncelle(j.sonuc); satMsj(sat.no + ' → ' + sat.durum); satCiz(); })
+      return satPost({ islem: 'proformaDurum', no: sat.no, durum: d }).then(function (j) { var sp = j.sonuc._siparis; delete j.sonuc._siparis; sat.durum = j.sonuc.durum; satProformaGuncelle(j.sonuc); satMsj(sat.no + ' → ' + sat.durum + satSiparisMetni(sp), sp && sp.atlanan && sp.atlanan.length ? 'hata' : 'ok'); satCiz(); })
         .catch(function (e) { satMsj(e.message, 'hata'); });
     };
     if (!confirm(sat.no + ' ' + ad + '?')) return;
@@ -5424,7 +5424,7 @@
       return '<div class="satPrf" onclick="satProformaAc(\'' + esc(p.no) + '\')"><div><b>' + esc(p.no) + ' · ' + '<span class="mkLink" data-m="' + esc(p.musteri.unvan) + '">' + esc(p.musteri.unvan) + '</span>' + '</b><small>' + new Date(p.tarih).toLocaleDateString('tr-TR') + ' · ' + p.satirlar.length + ' kalem' +
         (satYon() ? ' · ' + esc(p.hazirlayan) : '') + (p.satisTarihi ? ' · satış ' + new Date(p.satisTarihi).toLocaleDateString('tr-TR') : '') + '</small></div>' +
         '<div class="sag"><strong>' + satPara(p.toplam.genel, p.para) + '</strong><span class="satDurum ' + esc(p.durum) + '">' + esc(p.durum) + '</span>' +
-        (p.durum !== 'SATIŞ' ? '<button class="satSilBtn" title="Teklifi sil" onclick="event.stopPropagation();satSil(\'' + esc(p.no) + '\')">🗑</button>' : '') + '</div></div>';
+        (p.durum !== 'SATIŞ' || satYon() ? '<button class="satSilBtn" title="Teklifi sil" onclick="event.stopPropagation();satSil(\'' + esc(p.no) + '\')">🗑</button>' : '') + '</div></div>';
     }).join('') || '<div class="bos">' + (l.length ? 'Aramaya uyan proforma yok.' : 'Henüz proforma yok.') + '</div>';
   }
   function satProformaAc(no) {
@@ -5765,7 +5765,7 @@
   var SAT_WA_IKON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 9.5c.3 1.6 1.9 3.4 3.6 4.2l1.2-1.1 2 .8-.4 1.6c-3 .4-6.6-2.8-7-5.9l1.6-.6.8 1.9z" fill="currentColor" stroke="none"/></svg>';
   function satSil(no) {
     var p = (sat.liste || []).filter(function (x) { return x.no === no; })[0];
-    if (!confirm(no + (p ? ' · ' + p.musteri.unvan : '') + '\n\nBu teklif silinsin mi? (Geri alınamaz; kaydı "Silinen Proformalar" sayfasında saklanır.)')) return;
+    if (!confirm(no + (p ? ' · ' + p.musteri.unvan : '') + '\n\n' + (p && p.durum === 'SATIŞ' ? 'Bu proforma SATIŞ\'a çevrilmiş. Silinirse ondan açılan ve henüz sevk edilmemiş siparişler iptal edilir.\n\n' : '') + 'Silinsin mi? (Geri alınamaz; kaydı "Silinen Proformalar" sayfasında saklanır.)')) return;
     satPost({ islem: 'proformaSil', no: no }).then(function () {
       if (sat.liste) sat.liste = sat.liste.filter(function (x) { return x.no !== no; });
       if (sat.no === no) { sat.kirli = false; satYeni(); satSekSec('liste'); }
@@ -6545,6 +6545,20 @@
   setInterval(grButonlar, 1500);
 </script>
 <script>
+  function satSiparisMetni(sp) {
+    if (!sp) return '';
+    var t = '';
+    if (sp.eklenen && sp.eklenen.length) t += ' · Siparişler\'e eklendi: ' + sp.eklenen.map(function (x) { return x.no + ' (' + x.adet + '× ' + x.kod + ')'; }).join(', ');
+    if (sp.atlanan && sp.atlanan.length) t += ' · ⚠ Depo ürün listesinde olmadığı için siparişe eklenmedi: ' + sp.atlanan.join(', ');
+    if (sp.zaten && sp.zaten.length) t += ' · Siparişler zaten açılmıştı: ' + sp.zaten.join(', ');
+    if (sp.iptal && sp.iptal.length) t += ' · İptal edilen siparişler: ' + sp.iptal.join(', ');
+    if (sp.kalan && sp.kalan.length) t += ' · Sevki başladığı için açık kalan: ' + sp.kalan.join(', ');
+    return t;
+  }
+  // proforma ayarı: kaydedilmiş varsayılan WEB / EUR olsa bile yeni proforma Liste fiyatı + TL/USD açılır
+  (function () { var a = satCiz; satCiz = function () { try { if (el('satFiyatTipi') && el('satFiyatTipi').value === 'WEB' && !(sat && sat.no)) el('satFiyatTipi').value = 'LİSTE'; } catch (e) {} return a.apply(this, arguments); }; })();
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6759,7 +6773,7 @@
   .grKartBtn.gizli { display: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261208170355';
+  var UYG_SURUM = '20261208173602';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
