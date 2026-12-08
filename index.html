@@ -1626,8 +1626,9 @@
         document.body.style.overflow = 'hidden';
         el('kameraMesaj').className = ''; el('kameraSayac').textContent = '';
         el('kameraBaslik').textContent = kameraModu === 'etic' ? 'E-Ticaret: ürün okut' : kameraModu === 'svUrun' ? 'Servis: ürün okut' : (kameraModu === 'svBul' ? 'Servis kaydı bul' : el('listeBaslik').textContent);
-        try { el('artArda').checked = localStorage.getItem('artArda') === '1'; } catch (e) {}
-        el('kameraAlt').style.visibility = kameraModu === 'okutma' ? 'visible' : 'hidden';
+        try { el('artArda').checked = localStorage.getItem(kameraModu === 'etic' ? 'artArdaEtic' : 'artArda') === '1'; } catch (e) {}
+        if (kameraModu === 'etic' && etAcik) el('kameraSayac').textContent = etSayac + ' / ' + etAcik.adet;
+        el('kameraAlt').style.visibility = (kameraModu === 'okutma' || kameraModu === 'etic') ? 'visible' : 'hidden';
         okunanBuOturum = 0; sonKod = ''; sonGorulme = 0;
         sesHazirla();
         taraniyor = true; kareOku();
@@ -1648,7 +1649,7 @@
     el('kameraKutu').classList.remove('acik');
     document.body.style.overflow = '';
   }
-  function artArdaDegisti() { try { localStorage.setItem('artArda', el('artArda').checked ? '1' : '0'); } catch (e) {} }
+  function artArdaDegisti() { try { localStorage.setItem(kameraModu === 'etic' ? 'artArdaEtic' : 'artArda', el('artArda').checked ? '1' : '0'); } catch (e) {} }
   function kameraMesaj(m, tip) { var d = el('kameraMesaj'); d.textContent = m; d.className = tip; }
 
   function kareOku() {
@@ -1685,7 +1686,7 @@
 
   // Kamera bir barkod okuyunca: tek okumada kamerayı kapat, art arda modunda açık tut
   function kameraOkudu(metin) {
-    if (kameraModu === 'etic') { taraniyor = false; setTimeout(function () { kameraKapat(); etOkut(metin); }, 250); return; }
+    if (kameraModu === 'etic') { if (el('artArda').checked) { etOkut(metin); return; } taraniyor = false; setTimeout(function () { kameraKapat(); etOkut(metin); }, 250); return; }
     if (kameraModu !== 'okutma') { // servis ekranından açıldıysa: tek okuma, sonucu servise ver
       taraniyor = false; sinyal(true); cerceveRenk('okundu');
       setTimeout(function () { kameraKapat(); if (kameraModu === 'svUrun') svUrunEkle(metin); else svBarkodSonuc(metin); }, 300);
@@ -6051,6 +6052,28 @@
   };
 </script>
 <script>
+  /* ===== E-Ticaret art arda okuma ===== */
+  var etUyariAA = etUyari;
+  etUyari = function (t, tip) {
+    etUyariAA(t, tip);
+    if (typeof akis !== 'undefined' && akis && kameraModu === 'etic') {
+      var d = document.createElement('div'); d.innerHTML = String(t || '').replace(/<br\s*\/?>/gi, ' · ');
+      kameraMesaj(d.textContent, tip === 'y' ? 'ok' : 'hata');
+      if (etAcik) el('kameraSayac').textContent = etSayac + ' / ' + etAcik.adet + (etAcik.durum === 'HAZIR' ? ' ✓' : '');
+    }
+  };
+  var etOkutAA = etOkut;
+  etOkut = function (metin) {
+    var x = etAcik;
+    // gerekli adet okundu, kayıt sürüyor: fazladan okuma çift kayıt yapmasın
+    if (x && x.durum === 'BEKLİYOR' && etSayac >= x.adet) { if (akis && kameraModu === 'etic') kameraMesaj('Kaydediliyor… bekleyin', 'ok'); return; }
+    if (x && x.durum !== 'BEKLİYOR' && akis && kameraModu === 'etic') { kameraMesaj('Bu sipariş tamamlandı.', 'ok'); return; }
+    return etOkutAA.apply(this, arguments);
+  };
+  var etKapatAA = etKapat;
+  etKapat = function () { var r = etKapatAA.apply(this, arguments); if (typeof akis !== 'undefined' && akis && kameraModu === 'etic') kameraKapat(); return r; };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6167,9 +6190,11 @@
   .ihKart b .ihAyrac { color: #9aa6bd; font-weight: 400; margin: 0 4px; }
   .ihKart.bosUlke { opacity: .75; }
   #ihBolge > #spToplam { margin: 2px 0 12px; }
+
+  #kameraKutu { z-index: 9500; }   /* kamera her pencerenin (E-Ticaret sipariş penceresi dahil) üstünde açılır */
 </style>
 <script>
-  var UYG_SURUM = '20261208135331';
+  var UYG_SURUM = '20261208141849';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
