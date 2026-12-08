@@ -1146,6 +1146,7 @@
     <div class="rgOzet gizli" id="raporGrupOzet"></div>
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
+      <button type="button" class="btn ikincil ukAraBtn" onclick="urunKartSor()" title="Bir ürünün tüm hareketlerini gör">🔎 Ürün kartı</button>
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
       <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option><option value="sayilmayan">Sayılmayan Ürünler</option></select><select id="syYer" class="gizli" onchange="raporCiz()"></select>
       <select id="hrDepo" class="gizli" onchange="raporCiz()"><option value="">Tüm Depolar</option></select><select id="raporTur" class="gizli" onchange="raporCiz()"><option value="">Tümü</option><option>GİRİŞ</option><option>TRANSFER</option><option>ÇIKIŞ</option><option>SAYIM</option></select>
@@ -6177,6 +6178,74 @@
   etCiz = function () { var r = etCizOz.apply(this, arguments); etOzetCiz(); return r; };
 </script>
 <script>
+  /* ===== Ürün kartı: hareket geçmişi ===== */
+  var ukVeri = null, ukDepo = '';
+  function urunKartSor() {
+    var t = prompt('Ürün kodu veya barkodu:'); if (!t || !t.trim()) return;
+    var u = bul(t.trim()); urunKartAc(u ? u.kod : t.trim().toLocaleUpperCase('tr'));
+  }
+  function ukKapat() { var p = el('ukPerde'); if (p) p.remove(); document.body.style.overflow = ''; }
+  function urunKartAc(kod) {
+    ukKapat(); ukVeri = null; ukDepo = '';
+    var d = document.createElement('div'); d.id = 'ukPerde'; d.onclick = function (e) { if (e.target === d) ukKapat(); };
+    d.innerHTML = '<div id="ukKutu"><div class="ukUst"><div><h3>' + esc(kod) + '</h3><small id="ukAd">Yükleniyor…</small></div><button type="button" onclick="ukKapat()">✕ Kapat</button></div><div class="ukIc" id="ukIc"><div class="bos">Hareketler yükleniyor…</div></div></div>';
+    document.body.appendChild(d); document.body.style.overflow = 'hidden';
+    fetch(API_URL + '?islem=urunKarti&adet=1000&kod=' + encodeURIComponent(kod) + '&pin=' + encodeURIComponent(durum.pin)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { oturumHatasi(j.hata); throw new Error(j.hata); }
+      ukVeri = j.kart; ukCiz();
+    }).catch(function (e) { el('ukIc').innerHTML = '<div class="bos">' + esc(e.message) + '</div>'; });
+  }
+  function ukDepoSec(y) { ukDepo = ukDepo === y ? '' : y; ukCiz(); }
+  function ukCiz() {
+    var v = ukVeri; if (!v || !el('ukIc')) return;
+    var u = bul(v.kod); el('ukAd').textContent = (v.ad || (u && u.ad) || '') + (v.barkod ? ' · Barkod: ' + v.barkod : '');
+    var son = v.son || {}, depolar = Object.keys(son), toplam = 0;
+    depolar.forEach(function (y) { if (y !== 'TESLİM BEKLİYOR') toplam += son[y]; });
+    var ara = el('ukAra') ? el('ukAra').value.trim().toLocaleUpperCase('tr') : '', tur = el('ukTur') ? el('ukTur').value : '';
+    var l = v.hareketler.filter(function (h) {
+      if (ukDepo && !(ukDepo in h.degisim) && h.kaynak !== ukDepo && h.hedef !== ukDepo) return false;
+      if (tur && h.tur !== tur) return false;
+      if (ara && (h.fis + ' ' + h.okutan + ' ' + h.not + ' ' + h.musteri + ' ' + h.tarih).toLocaleUpperCase('tr').indexOf(ara) < 0) return false;
+      return true;
+    });
+    var h = '<div class="ukDepolar"><div class="ukDepo top' + (ukDepo ? '' : ' secili') + '" onclick="ukDepoSec(\'\')"><span>Hareketler</span><b>Tüm depolar</b></div>' +
+      depolar.map(function (y) { return '<div class="ukDepo' + (ukDepo === y ? ' secili' : '') + (son[y] < 0 ? ' eksi' : '') + '" onclick="ukDepoSec(\'' + esc(y) + '\')"><span>' + esc(y) + '</span><b>' + son[y] + '</b></div>'; }).join('') +
+      (depolar.length ? '' : '<div class="bos" style="padding:6px">Hiçbir depoda stok yok.</div>') + '</div>';
+    if (v.servis.length) h += '<div class="ukBilgi">🔧 Açık servis kaydı: ' + v.servis.map(function (k) { return '<b>' + esc(k.formNo) + '</b> ' + esc(k.musteri) + ' · ' + k.adet + ' adet · ' + esc(k.durum); }).join(' &nbsp;|&nbsp; ') + '</div>';
+    if (Object.keys(v.acilis || {}).length) h += '<div style="font-size:12px;color:#5b6475;margin-bottom:8px">Açılış stoğu (Ürünler sayfası): ' + Object.keys(v.acilis).map(function (y) { return esc(y) + ' ' + v.acilis[y]; }).join(' · ') + '</div>';
+    h += '<div class="ukFiltre"><input type="text" id="ukAra" placeholder="Ara: fiş, kişi, müşteri, not, tarih…" value="' + esc(el('ukAra') ? el('ukAra').value : '') + '" oninput="clearTimeout(window._ukT);window._ukT=setTimeout(ukCizOdak,250)">' +
+      '<select id="ukTur" onchange="ukCiz()"><option value="">Tüm hareketler</option>' + ['GİRİŞ', 'ÇIKIŞ', 'TRANSFER', 'SAYIM', 'DEVİR'].map(function (t) { return '<option' + (t === tur ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
+    h += '<div style="font-size:12px;color:#5b6475;margin-bottom:6px">' + l.length + ' hareket' + (ukDepo ? ' · ' + esc(ukDepo) + ' deposu' : '') + (v.toplamHareket > v.hareketler.length ? ' · son ' + v.hareketler.length + ' hareket gösteriliyor (toplam ' + v.toplamHareket + ')' : '') + ' · en yeni üstte · sağda: depo değişimi ve sonrasında kalan</div>';
+    h += '<div class="ukListe">' + (l.length ? l.map(function (x) {
+      var ek = Object.keys(x.degisim).map(function (y) { var dd = x.degisim[y]; return '<div><span class="' + (dd > 0 ? 'p' : 'n') + '">' + (dd > 0 ? '+' : '') + dd + '</span> ' + esc(y) + ' <i>→ ' + x.bakiye[y] + '</i></div>'; }).join('');
+      return '<div class="ukSatir' + (x.bekliyor ? ' bek' : '') + '"><span class="t">' + esc(x.tarih) + '</span><span class="tur t' + esc(x.tur) + '">' + esc(x.tur) + '</span>' +
+        '<div class="d"><span class="f" onclick="ukKapat();fisAc(\'' + esc(x.fis) + '\')">' + esc(x.fis) + '</span> · <b>' + x.adet + ' adet</b> · ' + esc(x.kaynak || '—') + ' → ' + esc(x.hedef || '—') +
+          (x.bekliyor ? ' <span style="color:#9a5b00;font-weight:700">(teslim bekliyor)</span>' : '') +
+          '<small>' + esc(x.okutan || '') + (x.musteri ? ' · ' + esc(x.musteri) : '') + (x.not ? ' · ' + esc(x.not) : '') + '</small></div>' +
+        '<div class="e">' + (ek || '<i>stoğa etkisi yok</i>') + '</div></div>';
+    }).join('') : '<div class="bos" style="padding:14px">Bu filtreye uyan hareket yok.</div>') + '</div>';
+    if (v.silinen.length) h += '<div class="ukBolum">🗑 Silinen / düzeltilen hareketler (' + v.silinen.length + ')</div><div class="ukListe">' + v.silinen.map(function (x) {
+      return '<div class="ukSatir"><span class="t">' + esc(x.zaman) + '</span><span class="tur t' + esc(x.tur) + '">' + esc(x.tur) + '</span><div class="d"><b>' + esc(x.fis) + '</b> · ' + x.adet + ' adet · ' + esc(x.kaynak || '—') + ' → ' + esc(x.hedef || '—') +
+        '<small>' + esc(x.kisi) + ': ' + esc(x.sebep) + ' · hareket tarihi ' + esc(x.tarih) + '</small></div><div class="e"><i>' + (/^DÜZELTME/.test(x.sebep) ? 'eski hâli' : 'silindi') + '</i></div></div>';
+    }).join('') + '</div>';
+    el('ukIc').innerHTML = h;
+  }
+  function ukCizOdak() { var p = el('ukAra') ? el('ukAra').selectionStart : 0; ukCiz(); var i = el('ukAra'); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (e) {} } }
+  // Raporlar listesinde ürün kodlarına tıklanınca kart açılır
+  var raporCizUK = raporCiz;
+  raporCiz = function () {
+    var r = raporCizUK.apply(this, arguments);
+    Array.prototype.forEach.call(document.querySelectorAll('#raporListe .rsatir .ust b'), function (b) {
+      var t = (b.textContent || '').trim(); if (t && bul(t) && bul(t).kod === t) { b.classList.add('ukLink'); b.title = 'Ürün kartı: tüm hareketler'; }
+    });
+    return r;
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#raporListe .ukLink'); if (!b) return;
+    e.stopPropagation(); e.preventDefault(); urunKartAc(b.textContent.trim());
+  }, true);
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6317,9 +6386,39 @@
   .etOzPz { font-size: 12px; color: #4b5a6b; margin-top: 6px; }
   .etOzPz b { color: #1d2433; }
   @media (max-width: 640px) { .etOzBant { grid-template-columns: 1fr 1fr; } .etOzBant > div:nth-child(3) { border-left: 0; } .etOzBant > div:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.14); } }
+
+  .ukAraBtn { width: auto !important; margin: 0 !important; padding: 10px 14px !important; white-space: nowrap; }
+  .ukLink { cursor: pointer; text-decoration: underline dotted #8fa3cf; text-underline-offset: 3px; }
+  .ukLink:hover { color: #2251c9; }
+  #ukPerde { position: fixed; inset: 0; background: rgba(10,20,45,.5); z-index: 9100; display: flex; align-items: flex-start; justify-content: center; padding: 3vh 10px 10px; overflow-y: auto; }
+  #ukKutu { background: #f3f5fa; border-radius: 14px; width: 100%; max-width: 980px; box-shadow: 0 14px 44px rgba(0,0,0,.3); overflow: hidden; }
+  #ukKutu .ukUst { background: linear-gradient(90deg,#14275e,#1f3f8f); color: #fff; padding: 14px 16px; display: flex; gap: 10px; align-items: flex-start; }
+  #ukKutu .ukUst h3 { margin: 0; font-size: 18px; } #ukKutu .ukUst small { display: block; color: #c9d6f5; font-size: 13px; margin-top: 2px; }
+  #ukKutu .ukUst button { margin-left: auto; width: auto; background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+  .ukIc { padding: 14px 16px 18px; }
+  .ukDepolar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .ukDepo { background: #fff; border: 1px solid #e1e6ef; border-radius: 10px; padding: 8px 12px; min-width: 96px; cursor: pointer; }
+  .ukDepo span { display: block; font-size: 11px; color: #5b6475; font-weight: 700; } .ukDepo b { font-size: 20px; color: #16285a; }
+  .ukDepo.secili { border-color: #2251c9; box-shadow: 0 0 0 2px #2251c9 inset; } .ukDepo.eksi b { color: #a8221a; }
+  .ukDepo.top { background: #1f3f8f; border-color: #1f3f8f; } .ukDepo.top span { color: #c9d6f5; } .ukDepo.top b { color: #fff; font-size: 15px; line-height: 24px; }
+  .ukFiltre { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; } .ukFiltre input, .ukFiltre select { margin: 0; flex: 1 1 180px; }
+  .ukBilgi { font-size: 13px; background: #fff4e5; border: 1px solid #f3c47a; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+  .ukListe { background: #fff; border: 1px solid #e1e6ef; border-radius: 12px; overflow: hidden; }
+  .ukSatir { display: grid; grid-template-columns: 118px 92px 1fr auto; gap: 4px 12px; padding: 10px 12px; border-top: 1px solid #eef1f6; font-size: 13px; align-items: start; }
+  .ukSatir:first-child { border-top: 0; }
+  .ukSatir .t { color: #5b6475; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .ukSatir .tur { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 10px; text-align: center; align-self: start; }
+  .tGİRİŞ { background: #e7f6ec; color: #1e7a3c; } .tÇIKIŞ { background: #fdecea; color: #a8221a; } .tTRANSFER { background: #e8eefc; color: #1f3f8f; } .tSAYIM, .tDEVİR { background: #fff4e0; color: #9a5b00; }
+  .ukSatir .d b { font-weight: 800; } .ukSatir .d .f { color: #2251c9; cursor: pointer; text-decoration: underline; }
+  .ukSatir .d small { display: block; color: #5b6475; margin-top: 2px; }
+  .ukSatir .e { text-align: right; white-space: nowrap; font-size: 12px; }
+  .ukSatir .e div { margin-bottom: 2px; } .ukSatir .e .p { color: #1e7a3c; font-weight: 800; } .ukSatir .e .n { color: #a8221a; font-weight: 800; } .ukSatir .e i { color: #5b6475; font-style: normal; }
+  .ukSatir.bek { background: #fffbea; }
+  .ukBolum { font-size: 14px; font-weight: 800; color: #1f3f8f; margin: 16px 0 6px; }
+  @media (max-width: 640px) { .ukSatir { grid-template-columns: 1fr auto; } .ukSatir .t { grid-column: 1; } .ukSatir .tur { grid-column: 2; grid-row: 1; } .ukSatir .d { grid-column: 1 / 3; } .ukSatir .e { grid-column: 1 / 3; text-align: left; } .ukSatir .e div { display: inline-block; margin-right: 10px; } }
 </style>
 <script>
-  var UYG_SURUM = '20261208144324';
+  var UYG_SURUM = '20261208150945';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
