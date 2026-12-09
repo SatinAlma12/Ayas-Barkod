@@ -6639,6 +6639,55 @@
   };
 </script>
 <script>
+  /* ===== İhracat: yeni gelen sipariş kırmızı (kişiye özel, karta tıklayınca söner) ===== */
+  YETKI_KISA.ihracat_yeni = 'İhracat yeni (kırmızı)';
+  P_GRUP.forEach(function (g) { if (g[0] === 'Sipariş' && g[1].indexOf('ihracat_yeni') < 0) g[1].push('ihracat_yeni'); });
+  function ihNoSayi(no) { var m = /(\d+)\s*$/.exec(String(no || '')); return m ? Number(m[1]) : 0; }
+  function ihMusAnahtar(m) { return String(m || '').replace(/'/g, '').toLocaleUpperCase('tr'); }
+  function ihYeniler() {   // { MÜŞTERİ: [no, …] } — bu kullanıcının görmediği açık ihracat siparişleri
+    var v = spVeri, g = v && v.ihGordu, o = {};
+    if (!g || !yetkiVar('ihracat_yeni')) return o;
+    (v.acikTum || []).forEach(function (x) {
+      var k = ihMusAnahtar(x.musteri), gor = g.m && g.m[String(x.musteri || '').toLocaleUpperCase('tr')];
+      var sinir = typeof gor === 'number' ? gor : g.taban;
+      if (ihNoSayi(x.no) > sinir) (o[k] = o[k] || []).push(x.no);
+    });
+    return o;
+  }
+  var ihCizIY = ihCiz;
+  ihCiz = function () {
+    var r = ihCizIY.apply(this, arguments);
+    var y = ihYeniler(), kutu = el('ihKartlar'); if (!kutu || spMod !== 'ihracat') return r;
+    var ulkeSay = {}, ilk = [];
+    Array.prototype.forEach.call(kutu.querySelectorAll('.ihKart'), function (c) {
+      var l = c.querySelector('.mkLink'), u = c.querySelector('.ihUlke'); if (!l) return;
+      var n = (y[ihMusAnahtar(l.getAttribute('data-m'))] || []).length; if (!n) return;
+      c.classList.add('ihYeni');
+      c.querySelector('b').insertAdjacentHTML('afterend', '<span class="ihYeniRoz">YENİ · ' + n + ' sipariş</span>');
+      if (u) ulkeSay[u.textContent] = (ulkeSay[u.textContent] || 0) + n;
+      ilk.push(c);
+    });
+    for (var i = ilk.length - 1; i >= 0; i--) kutu.insertBefore(ilk[i], kutu.firstChild);   // yeniler en üstte
+    Array.prototype.forEach.call(el('ihCipler').querySelectorAll('.ihCip'), function (b) {
+      var n = ulkeSay[b.textContent]; if (n) b.insertAdjacentHTML('beforeend', '<span class="ihCipYeni">' + n + '</span>');
+    });
+    return r;
+  };
+  var ihKartSecIY = ihKartSec;
+  ihKartSec = function (u, m) {
+    var y = ihYeniler(), nolar = y[ihMusAnahtar(m)];
+    if (nolar && nolar.length && spVeri && spVeri.ihGordu) {
+      var gercek = ((spVeri.acikTum || []).filter(function (x) { return ihMusAnahtar(x.musteri) === ihMusAnahtar(m); })[0] || {}).musteri || m;
+      var g = spVeri.ihGordu, k = String(gercek).toLocaleUpperCase('tr');
+      g.m = g.m || {}; g.m[k] = Math.max(g.m[k] || 0, g.taban, Math.max.apply(null, nolar.map(ihNoSayi)));   // ekranda hemen söner
+      api('POST', { pin: durum.pin, islem: 'ihracatGordum', musteri: gercek, nolar: nolar })
+        .then(function (j) { if (spVeri && j.sonuc) spVeri.ihGordu = j.sonuc; })
+        .catch(function (e) { hata('Görüldü kaydedilemedi: ' + e.message); });
+    }
+    return ihKartSecIY(u, m);
+  };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6861,9 +6910,14 @@
   .svKismiSatir input[type=number] { width: 70px; margin: 0 0 0 6px; display: inline-block; }
   .svRedIsaret { display: flex; align-items: center; gap: 6px; font-weight: 500; color: #a8221a; }
   .svRedIsaret input { width: auto; margin: 0; }
+
+  .ihKart.ihYeni { border: 2px solid #d63a2f; background: #fff1f0; padding: 9px 11px; }
+  .ihKart.ihYeni b, .ihKart.ihYeni b .ihUlke { color: #b4231a; }
+  .ihYeniRoz { display: inline-block; margin-top: 4px; background: #d63a2f; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .3px; border-radius: 6px; padding: 2px 7px; }
+  .ihCipYeni { display: inline-block; margin-left: 5px; background: #d63a2f; color: #fff; border-radius: 9px; font-size: 11px; font-weight: 800; padding: 0 6px; line-height: 17px; }
 </style>
 <script>
-  var UYG_SURUM = '20261209102026';
+  var UYG_SURUM = '20261209164601';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
