@@ -6839,12 +6839,15 @@
     [['OZEL', 'O'], ['ALSAT', 'A']].forEach(function (g) {
       var b = bas(GRUP_AD[g[0]]), k = document.createElement('div');
       k.className = 'ozetler pGizliSatir'; k.id = 'pOzet' + g[1];
+      var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'pGosterBtn'; gb.textContent = '👁 Göster';
+      gb.addEventListener('click', function () { var a = k.classList.toggle('acik'); gb.textContent = a ? '🙈 Gizle' : '👁 Göster'; });
+      b.appendChild(gb); k._btn = gb;
       k.innerHTML = ilk.innerHTML.replace(/id="o(Stok|Giris|Cikis|Sayim)"/g, 'id="o$1' + g[1] + '"');
       son.parentNode.insertBefore(b, son.nextSibling); b.parentNode.insertBefore(k, b.nextSibling); son = k;
       var tur = ['STOK', 'GİRİŞ', 'ÇIKIŞ', 'SAYIM'];
       Array.prototype.forEach.call(k.querySelectorAll('.ozet'), function (c, i) {
         c.setAttribute('role', 'button'); c.style.cursor = 'pointer';
-        c.addEventListener('click', function () { if (!k.classList.contains('acik')) { k.classList.add('acik'); return; } okGrup = g[0]; okAc(tur[i]); });
+        c.addEventListener('click', function () { if (!k.classList.contains('acik')) { k.classList.add('acik'); k._btn.textContent = '🙈 Gizle'; return; } okGrup = g[0]; okAc(tur[i]); });
       });
     });
     Array.prototype.forEach.call(ilk.querySelectorAll('.ozet'), function (c) { c.addEventListener('click', function () { okGrup = 'URETIM'; }, true); });
@@ -7543,10 +7546,13 @@
 
   /* Özel imalat / al-sat: sayılar tıklayınca görünür */
   .pGizliSatir:not(.acik) .ozet b { color: transparent !important; position: relative; }
-  .pGizliSatir:not(.acik) .ozet b::after { content: 'Göster'; position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: #8a94a6; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .pGizliSatir:not(.acik) .ozet b::after { content: '•••'; position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: #8a94a6; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .pGrupBaslik { display: flex; align-items: center; gap: 10px; }
+  .pGosterBtn { border: 1px solid #c9d6f5; background: #fff; color: #1f3f8f; border-radius: 14px; padding: 2px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .pGosterBtn:hover { background: #e8eefc; }
 </style>
 <script>
-  var UYG_SURUM = '20261210163731';
+  var UYG_SURUM = '20261210164002';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
