@@ -2554,7 +2554,7 @@
   /* ---- Personel ---- */
   var ROL_AD = { depo: 'Depo sorumlusu', servis: 'Servis sorumlusu', satis: 'Satış temsilcisi' };
   var DURUM_ROL = { 'TÜR SEÇİMİ BEKLİYOR': 'satis', 'TEŞHİS BEKLİYOR': 'servis', 'ONARIMDA': 'servis', 'MONTAJ KONTROLÜ BEKLİYOR': 'servis', 'FİYATLANDIRMA BEKLİYOR': 'satis', 'MÜŞTERİ ONAYI BEKLİYOR': 'satis',
-    'TESLİME HAZIR': 'depo', 'DEPO KONTROLÜ BEKLİYOR': 'depo', 'RAFA YERLEŞTİRİLECEK': 'depo', 'YENİ ÜRÜN GÖNDERİLECEK': 'depo' };
+    'TESLİME HAZIR': 'depo', 'DEPO KONTROLÜ BEKLİYOR': 'servis', 'RAFA YERLEŞTİRİLECEK': 'depo', 'YENİ ÜRÜN GÖNDERİLECEK': 'depo' };
   function personelDatalist() { if (el('personelListe')) el('personelListe').innerHTML = personel.map(function (p) { return '<option value="' + esc(p.ad) + '">'; }).join(''); }
   function kisiHatirla(rol, id) { try { if (el(id) && el(id).value) localStorage.setItem('kisi_' + rol, el(id).value); } catch (e) {} }
   // Göreve uygun kişiler listeden seçilir; listede kimse yoksa serbest yazılır.
@@ -2843,8 +2843,8 @@
     } else {
       var kd = k.kontrol || {};
       h = ust + '<h2>(3-2) İADE / DEĞİŞİM SERVİS FORMU</h2><table><tr><th style="width:30%">TÜR</th><td>' + isaret(k.tur === 'DEĞİŞİM') + ' DEĞİŞİM &nbsp; ' + isaret(k.tur === 'İADE') + ' İADE</td></tr></table>' + musteri +
-        '<table><tr><th colspan="6">ÜRÜN BİLGİLERİ</th></tr><tr><th style="width:7%">ADET</th><th>ÜRÜN</th><th>SEBEP</th><th>DEPO GÖZLE KONTROL</th><th>MONTAJ TEKNİK VE KOLİ KONTROL</th><th>RAFA YERLEŞTİRME / STOK EKLEME</th></tr>' +
-        k.urunler.map(function (u) { return '<tr><td>' + u.adet + '</td><td>' + x(u.kod) + (u.seri ? '<br><small>SN ' + x(u.seri) + '</small>' : '') + '</td><td>' + x(u.sorun) + '</td><td>' + x(kd.depoKontrol || '') + '<br>' + kisi('Depo göz') + '</td><td>' + x(kd.montajKontrol || '') + (kd.koliDegisti ? ' (koli değişti)' : '') + '<br>' + kisi('Montaj teknik') + '</td><td>' + (k.rafa ? 'EKLENDİ<br>' + kisi('Rafa') : '') + '</td></tr>'; }).join('') + '</table>' +
+        '<table><tr><th colspan="5">ÜRÜN BİLGİLERİ</th></tr><tr><th style="width:7%">ADET</th><th>ÜRÜN</th><th>SEBEP</th><th>MONTAJ TEKNİK VE KOLİ KONTROL</th><th>RAFA YERLEŞTİRME / STOK EKLEME</th></tr>' +
+        k.urunler.map(function (u) { return '<tr><td>' + u.adet + '</td><td>' + x(u.kod) + (u.seri ? '<br><small>SN ' + x(u.seri) + '</small>' : '') + '</td><td>' + x(u.sorun) + (kd.depoKontrol ? '<br><small>Depo göz: ' + x(kd.depoKontrol) + '</small>' : '') + '</td><td>' + x(kd.montajKontrol || '') + (kd.koliDegisti ? ' (koli değişti)' : '') + '<br>' + kisi('Montaj teknik') + '</td><td>' + (k.rafa ? 'EKLENDİ<br>' + kisi('Rafa') : '') + '</td></tr>'; }).join('') + '</table>' +
         (k.tur === 'DEĞİŞİM' ? '<table><tr><th style="width:30%">DEĞİŞİM ÜRÜNÜ</th><td>' + (k.degisim.gonderildi ? 'Gönderildi: ' + x(k.degisim.urunler) + ' — ' + kisi('Değişim') : '') + '</td></tr></table>' : '');
     }
     h += '<table><tr><th>AÇIKLAMA</th></tr><tr><td style="height:50px">' + x(k.aciklama) + '</td></tr></table>' +
@@ -4932,7 +4932,7 @@
       return '<button class="svCip' + (svTurF === c[0] ? ' secili' : '') + '" onclick="svTurF=\'' + c[0] + '\';svListeCiz()">' + c[1] + ' <i>' + (say[c[0]] || 0) + '</i></button>';
     }).join('');
   }
-  var SV_BIR_DURUM = ['TÜR SEÇİMİ BEKLİYOR', 'TEŞHİS BEKLİYOR', 'DEPO KONTROLÜ BEKLİYOR'];
+  var SV_BIR_DURUM = ['TÜR SEÇİMİ BEKLİYOR', 'TEŞHİS BEKLİYOR', 'DEPO KONTROLÜ BEKLİYOR', 'MONTAJ KONTROLÜ BEKLİYOR'];
   function svMusAnahtar(ad) { return String(ad || '').toLocaleUpperCase('tr').replace(/[^0-9A-ZÇĞİÖŞÜ]+/g, ' ').trim(); }
   function svBirlesebilir(a, b) {
     return a.formNo !== b.formNo && SV_BIR_DURUM.indexOf(a.durum) >= 0 && SV_BIR_DURUM.indexOf(b.durum) >= 0 &&
@@ -6581,7 +6581,7 @@
     var teslimKutu = '<label>Teslim alan / gönderim (kargo firması, takip no)</label><input type="text" id="svTeslim" autocomplete="off">';
     var hurdaBtn = '<button class="btn ikincil svHurdaBtn" onclick="if(confirm(\'Ürün ' + esc(yer) + ' → HURDA deposuna aktarılacak ve kayıt kapanacak. Devam?\'))svAdim(\'hurdaya\')">🗑 Hurdaya aktar (HURDA deposu)</button>';
     if ((d === 'DEPO KONTROLÜ BEKLİYOR' || d === 'MONTAJ KONTROLÜ BEKLİYOR') && k.tur !== 'ARIZA') {
-      var dep = d === 'DEPO KONTROLÜ BEKLİYOR', ad = dep ? 'depoKontrol' : 'montajKontrol';
+      var dep = false, ad = 'montajKontrol';   // depo göz kontrolü kaldırıldı: eski kayıtlar da montajda
       var cok = k.urunler.length > 1 || k.urunler.some(function (u) { return Number(u.adet) > 1; });
       return '<div class="bolumBaslik">Sıradaki adım: ' + (dep ? 'depo göz kontrol' : 'montaj teknik ve koli kontrol') + '</div>' +
         '<div style="font-size:13px;color:#5b6475;margin-bottom:6px">Ürün şu an <b>' + esc(yer) + '</b>\'de. Reddedilen ürün otomatik olarak <b>ARIZALI</b> deposuna aktarılır.</div>' +
@@ -6966,7 +6966,7 @@
   table td, table th { overflow-wrap: anywhere; }
 </style>
 <script>
-  var UYG_SURUM = '20261209170959';
+  var UYG_SURUM = '20261210085649';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
