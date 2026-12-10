@@ -1353,7 +1353,9 @@
       v.urunler.forEach(function (u) { anahtarEkle(u.kod, u); u.barkodlar.forEach(function (b) { anahtarEkle(b, u); }); });
       el('durum').textContent = v.urunler.length + ' ürün';
       durum.ben = v.ben || durum.ben; durum.okutan = (durum.ben && durum.ben.ad) || ''; taslakYaz();
-      el('girisEkrani').classList.add('gizli'); el('uygulama').classList.remove('gizli');
+      // Veri yenilenince okutma ekranı yalnız başka bir ekran (Kullanıcılar, Servis, Siparişler…) açık değilse görünür
+      var baskaEkran = ['raporlar', 'servisEkran', 'anaPanel', 'siparisEkran', 'eticEkran'].some(function (id) { return el(id) && !el(id).classList.contains('gizli'); });
+      el('girisEkrani').classList.add('gizli'); if (!baskaEkran) el('uygulama').classList.remove('gizli');
       yetkiUygula();
       yerleriDoldur(); ekraniKur();
       if (document.body.classList.contains('okutmaYok') && el('servisEkran').classList.contains('gizli')) servisAc();
@@ -1368,7 +1370,7 @@
     }).catch(function (e) {
       el('durum').textContent = 'Bağlantı yok';
       if (/^OTURUM/.test(e.message) || !durum.pin) { if (!durum.pin) girisGoster(''); }
-      else { el('uygulama').classList.remove('gizli'); mesaj('Sunucuya bağlanılamadı: ' + e.message + ' — İnterneti kontrol edip sayfayı yenileyin.', 'hata'); }
+      else { if (!['raporlar', 'servisEkran', 'anaPanel', 'siparisEkran', 'eticEkran'].some(function (id) { return el(id) && !el(id).classList.contains('gizli'); })) el('uygulama').classList.remove('gizli'); mesaj('Sunucuya bağlanılamadı: ' + e.message + ' — İnterneti kontrol edip sayfayı yenileyin.', 'hata'); }
     });
   }
 
@@ -7600,7 +7602,7 @@
   .pGosterBtn:hover { background: #e8eefc; }
 </style>
 <script>
-  var UYG_SURUM = '20261210165543';
+  var UYG_SURUM = '20261210171337';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
