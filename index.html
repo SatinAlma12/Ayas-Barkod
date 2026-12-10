@@ -6838,13 +6838,13 @@
     var son = ilk;
     [['OZEL', 'O'], ['ALSAT', 'A']].forEach(function (g) {
       var b = bas(GRUP_AD[g[0]]), k = document.createElement('div');
-      k.className = 'ozetler'; k.id = 'pOzet' + g[1];
+      k.className = 'ozetler pGizliSatir'; k.id = 'pOzet' + g[1];
       k.innerHTML = ilk.innerHTML.replace(/id="o(Stok|Giris|Cikis|Sayim)"/g, 'id="o$1' + g[1] + '"');
       son.parentNode.insertBefore(b, son.nextSibling); b.parentNode.insertBefore(k, b.nextSibling); son = k;
       var tur = ['STOK', 'GİRİŞ', 'ÇIKIŞ', 'SAYIM'];
       Array.prototype.forEach.call(k.querySelectorAll('.ozet'), function (c, i) {
         c.setAttribute('role', 'button'); c.style.cursor = 'pointer';
-        c.addEventListener('click', function () { okGrup = g[0]; okAc(tur[i]); });
+        c.addEventListener('click', function () { if (!k.classList.contains('acik')) { k.classList.add('acik'); return; } okGrup = g[0]; okAc(tur[i]); });
       });
     });
     Array.prototype.forEach.call(ilk.querySelectorAll('.ozet'), function (c) { c.addEventListener('click', function () { okGrup = 'URETIM'; }, true); });
@@ -7050,6 +7050,42 @@
   };
   var navGitUsta = navGit;
   navGit = function (n) { if (ustaTek() && n !== 'siparis') n = 'siparis'; return navGitUsta.call(this, n); };
+</script>
+<script>
+  /* ===== Okutma → Transfer: son transferler ===== */
+  var sonFisZaman = 0, sonFisAcik = '';
+  (function () {
+    var liste = el('listeBaslik').closest('.kart'), k = document.createElement('div');
+    k.className = 'sonFisBolum gizli'; k.id = 'sonFisKart';
+    k.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Son transferler</strong><button class="btn ikincil" style="width:auto;margin:0;padding:6px 12px" onclick="sonFisYukle(true)" aria-label="Yenile">↻</button></div><div id="sonFisListe"><div class="bos">Yükleniyor…</div></div>';
+    liste.appendChild(k);   // fiş kartının altında
+  })();
+  function sonFisYukle(zorla) {
+    if (!durum.pin || (!yetkiVar('okut_transfer') && !yetkiVar('rapor'))) return;
+    if (!zorla && Date.now() - sonFisZaman < 1500) return;
+    sonFisZaman = Date.now();
+    panelGet('?islem=sonFisler&tur=TRANSFER&n=10').then(function (j) { sonFisCiz(j.fisler || []); })
+      .catch(function (e) { el('sonFisListe').innerHTML = '<div class="bos">Yüklenemedi: ' + esc(e.message) + '</div>'; });
+  }
+  var sonFisVeri = [];
+  function sonFisCiz(l) {
+    if (l) sonFisVeri = l;
+    el('sonFisListe').innerHTML = sonFisVeri.length ? sonFisVeri.map(function (f) {
+      var acik = sonFisAcik === f.no;
+      return '<div class="sfSatir' + (acik ? ' acik' : '') + '" onclick="sonFisAcik=sonFisAcik===\'' + esc(f.no) + '\'?\'\':\'' + esc(f.no) + '\';sonFisCiz()">' +
+        '<div class="sfUst"><span><b>' + esc(f.no) + '</b> · ' + esc(f.kaynak) + ' → ' + esc(f.hedef) + '</span><b class="sfAdet">' + sayiYaz(f.toplam) + ' adet</b></div>' +
+        '<small>' + esc(f.tarih) + ' · ' + esc(f.okutan) + ' · ' + f.kalemler.length + ' çeşit' + (f.not ? ' · ' + esc(f.not) : '') + '</small>' +
+        (acik ? '<div class="sfDetay">' + f.kalemler.map(function (x) { return '<div><span><b>' + esc(x.kod) + '</b> <small>' + esc(x.ad) + '</small></span><b>' + sayiYaz(x.adet) + '</b></div>'; }).join('') + '</div>' : '') + '</div>';
+    }).join('') : '<div class="bos">Henüz transfer yok.</div>';
+  }
+  var ekraniKurSf = ekraniKur;
+  ekraniKur = function () {
+    var r = ekraniKurSf.apply(this, arguments);
+    var t = durum.mod === 'TRANSFER';
+    el('sonFisKart').classList.toggle('gizli', !t);
+    if (t) sonFisYukle();
+    return r;
+  };
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -7486,9 +7522,31 @@
 
   body.ustaTek .ozYeniBtn { display: none !important; }
   body.ustaTek #yanMenu [data-n]:not([data-n="siparis"]), body.ustaTek #altMenu [data-n]:not([data-n="siparis"]) { display: none !important; }
+
+  .pGrupInce { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #fff; border: 1px solid #e1e6ef; border-radius: 10px; padding: 6px 10px; margin: 8px 0 0; }
+  .pGrupInce .pgAd { font-size: 11.5px; font-weight: 800; color: #1f3f8f; letter-spacing: .4px; text-transform: uppercase; min-width: 130px; }
+  .pGrupInce .pgOge { display: inline-flex; align-items: baseline; gap: 6px; background: #f4f6fb; border: 0; border-radius: 7px; padding: 4px 10px; cursor: pointer; font: inherit; color: #4b5a6b; box-shadow: none; transform: none; }
+  .pGrupInce .pgOge small { font-size: 11px; text-transform: uppercase; }
+  .pGrupInce .pgOge b { font-size: 13.5px; color: #1d2433; }
+  .pGrupInce .pgOge:hover { background: #e8eefc; }
+  #pGrupKap > .ozetler + .pGrupInce { margin-top: 12px; }
+
+  .sfSatir { border-top: 1px solid #eef1f6; padding: 8px 2px; cursor: pointer; }
+  .sfSatir:first-child { border-top: 0; }
+  .sfSatir:hover { background: #f7f9fd; }
+  .sfUst { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .sfAdet { color: #1f3f8f; white-space: nowrap; }
+  .sfSatir > small { color: #5b6475; font-size: 12px; }
+  .sfDetay { margin-top: 6px; background: #f4f6fb; border-radius: 8px; padding: 6px 10px; }
+  .sfDetay > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; }
+  .sonFisBolum { margin-top: 16px; padding-top: 12px; border-top: 2px solid #eef1f6; }
+
+  /* Özel imalat / al-sat: sayılar tıklayınca görünür */
+  .pGizliSatir:not(.acik) .ozet b { color: transparent !important; position: relative; }
+  .pGizliSatir:not(.acik) .ozet b::after { content: 'Göster'; position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: #8a94a6; font-size: 14px; font-weight: 600; white-space: nowrap; }
 </style>
 <script>
-  var UYG_SURUM = '20261210160406';
+  var UYG_SURUM = '20261210163731';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
