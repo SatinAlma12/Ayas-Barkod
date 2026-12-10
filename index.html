@@ -2361,7 +2361,7 @@
       if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF && k.tur !== svTurF) return false;
       if (!ara) return true;
       if (urunKodlar.length && k.urunler.some(function (u) { return urunKodlar.indexOf(u.kod) >= 0; })) return true;
-      return icerir(ara, [k.formNo, k.gonderen, k.durum, k.tur, k.iletisim].concat(k.urunler.map(function (u) { return u.kod + ' ' + u.ad + ' ' + u.seri + ' ' + u.sorun; })));
+      return icerir(ara, [k.formNo, k.eskiNo || '', k.gonderen, k.durum, k.tur, k.iletisim].concat(k.urunler.map(function (u) { return u.kod + ' ' + u.ad + ' ' + u.seri + ' ' + u.sorun; })));
     }).sort(function (a, b) {
       var ka = a.durum === 'KAPANDI', kb = b.durum === 'KAPANDI';
       if (ka !== kb) return ka ? 1 : -1;
@@ -2375,7 +2375,7 @@
 
   // ---- Barkodla kayıt bulma ----
   function svBarkodBul() { el('svSecim').classList.add('gizli'); kameraAc('svBul'); }
-  function svAraBarkod() { var v = el('svAra').value.trim(); if (bul(v)) svBarkodSonuc(v); }
+  function svAraBarkod() { var v = el('svAra').value.trim(), V = v.toLocaleUpperCase('tr'); var kk = svKayitlar.filter(function (k) { return k.formNo === V || k.eskiNo === V; })[0]; if (kk) { el('svAra').value = ''; svListeCiz(); svDetayAc(kk.formNo); return; } if (bul(v)) svBarkodSonuc(v); }
   function svBarkodSonuc(metin, secilen) {
     if (!secilen && bulHepsi(metin).length > 1) { urunSecici(bulHepsi(metin), metin, function (x) { svBarkodSonuc(metin, x); }); return; }
     var u = secilen || bul(metin);
@@ -2498,7 +2498,7 @@
         return '<div><b>' + esc(l.adim) + '</b><small>' + esc(l.tarih) + ' · ' + esc(l.kisi) + (l.not ? ' · ' + esc(l.not) : '') + '</small></div>';
       }).join('') + '</div>' +
       svBirlesimHtml(k) + '<div id="svAdim">' + svKisiliPanel(k) + '</div>' +
-      '<div class="satir" style="margin-top:4px"><div><button class="btn ikincil" onclick="svYazdir()">🖨 Formu yazdır</button></div><div class="svKayitSil"><button class="btn ikincil" style="color:#c62828" onclick="svSil(\'' + esc(k.formNo) + '\')">🗑 Kaydı sil</button></div></div>' +
+      svEkButonlar(k) + '<div class="satir" style="margin-top:4px"><div><button class="btn ikincil" onclick="svYazdir()">🖨 Formu yazdır</button></div><div class="svKayitSil"><button class="btn ikincil" style="color:#c62828" onclick="svSil(\'' + esc(k.formNo) + '\')">🗑 Kaydı sil</button></div></div>' +
       '<div id="svAdimMesaj" class="mesaj"></div>';
     el('svDetay').innerHTML = h;
     svGoster('detay');
@@ -5800,7 +5800,7 @@
   }
   function satPdfOlustur() {
     return h2pHazir().then(function () {
-      return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+      return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(satPdfHtml()).outputPdf('blob');
     });
   }
@@ -6688,6 +6688,67 @@
   };
 </script>
 <script>
+  /* ===== Servis: formu (arızada fiyatlı) WhatsApp'tan gönderme ===== */
+  function svEkButonlar(k) {
+    return '<div class="svEkKutu">' +
+      '<button class="btn satWaBtn" onclick="svWhatsapp()">' + SAT_WA_IKON + ' Formu WhatsApp\'tan gönder' + (k.tur === 'ARIZA' ? ' (fiyatlı)' : '') + '</button>' +
+      '<div id="svWaPanel" class="satWaPanel gizli"></div></div>';
+  }
+  // ---- fiyatlı form → PDF → WhatsApp ----
+  function svFormHtml() {   // yazdırma formunun HTML'i (yazdırmadan)
+    var pr = window.print, eski = el('yazdirAlani').innerHTML, h = '';
+    window.print = function () {};
+    try {
+      svYazdir();
+      var d = el('yazdirAlani');   // müşteriye giden PDF: iç işlem geçmişi ve durum satırı çıkarılır
+      Array.prototype.forEach.call(d.querySelectorAll('table'), function (t) { if (/İŞLEM GEÇMİŞİ/.test(t.textContent)) t.remove(); });
+      var son = d.lastElementChild; if (son && /^Durum:/.test(son.textContent)) son.remove();
+      h = d.innerHTML;
+    } finally { el('yazdirAlani').innerHTML = eski; setTimeout(function () { window.print = pr; }, 400); }
+    var css = '.svPdf{width:718px;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:11px}.svPdf table{width:100%;border-collapse:collapse;margin:6px 0}' +
+      '.svPdf td,.svPdf th{border:1px solid #000;padding:4px 6px;vertical-align:top;text-align:left}.svPdf th{background:#e8e8e8}.svPdf h2{text-align:center;margin:6px 0;font-size:15px}.svPdf .imza td{height:50px;width:25%}';
+    return '<div class="svPdf"><style>' + css + '</style>' + h + '</div>';
+  }
+  var svWaDosya = null;
+  function svWhatsapp() {
+    var k = svAktif; if (!k) return;
+    var pan = el('svWaPanel'); pan.classList.remove('gizli');
+    if (k.tur === 'ARIZA' && !k.ucret && !confirm('Bu kayda henüz ücret girilmemiş. Form fiyatsız gönderilecek. Devam edilsin mi?')) { pan.classList.add('gizli'); return; }
+    pan.innerHTML = '⏳ PDF hazırlanıyor…';
+    h2pHazir().then(function () {
+      return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(svFormHtml()).outputPdf('blob');
+    }).then(function (blob) {
+      var ad = (k.formNo + ' ' + (k.gonderen || '') + ' servis formu').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + '.pdf';
+      var metin = 'Sayın ' + (k.gonderen || '') + ', ' + k.formNo + ' numaralı ' + (k.tur === 'ARIZA' ? 'arıza' : k.tur === 'DEĞİŞİM' ? 'değişim' : 'iade') + ' kaydınızın servis formu ektedir.' +
+        (k.ucret ? ' Onarım ücreti: ' + k.ucret + '. Onarıma başlayabilmemiz için onayınızı rica ederiz.' : '') + ' İyi çalışmalar. AYAS';
+      svWaDosya = satWaDosya = { blob: blob, ad: ad, metin: metin, tel: satWaTel(k.iletisim) };
+      var dosya = null; try { dosya = new File([blob], ad, { type: 'application/pdf' }); } catch (e) {}
+      var paylas = !!(dosya && navigator.share && (!navigator.canShare || navigator.canShare({ files: [dosya] })));
+      var mobil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      pan.innerHTML = '<b>PDF hazır ✓</b> ' + esc(ad) + ' · ' + Math.round(blob.size / 1024) + ' KB' + (k.ucret ? ' · ücret: ' + esc(k.ucret) : '') + '<br>' +
+        (paylas ? '<button class="btn satWaBtn" onclick="svWaPaylas()">' + SAT_WA_IKON + ' WhatsApp\'a gönder (PDF ekli)</button>' +
+          '<div style="font-size:12px;color:#4b5a6b;margin-top:4px">Açılan paylaş ekranında <b>WhatsApp</b>\'ı, sonra müşteriyi seçin.</div>' : '') +
+        '<button class="btn ' + (paylas ? 'ikincil' : 'satWaBtn') + '" onclick="svWaUygulama()">' + (paylas ? '' : SAT_WA_IKON + ' ') + 'PDF\'i indir + WhatsApp\'ı aç' + (svWaDosya.tel ? ' (' + esc(k.iletisim) + ')' : '') + '</button>' +
+        (paylas ? '' : '<div style="font-size:12px;color:#4b5a6b;margin-top:6px">PDF indirilir, WhatsApp ' + (mobil ? 'uygulaması' : 'Masaüstü') + ' müşterinin sohbetiyle ve hazır mesajla açılır; ataç → Belge ile indirilen PDF\'i ekleyip gönderin.</div>') +
+        (svWaDosya.tel ? '' : '<div style="font-size:12px;color:#a8221a;margin-top:6px">Kayıtta telefon yok — WhatsApp\'ta kişiyi kendiniz seçeceksiniz.</div>') +
+        '<div id="svWaYedek" style="font-size:12px;margin-top:6px"></div>';
+    }).catch(function (e) { pan.innerHTML = '<span style="color:#a8221a">PDF hazırlanamadı: ' + esc(e.message || String(e)) + '</span>'; });
+  }
+  function svWaPaylas() {
+    var d = svWaDosya; if (!d) return;
+    navigator.share({ files: [new File([d.blob], d.ad, { type: 'application/pdf' })], title: d.ad }).then(function () { el('svWaPanel').innerHTML = '✓ Paylaşıldı.'; })
+      .catch(function (e) { if (e && e.name === 'AbortError') return; el('svWaYedek').innerHTML = '<span style="color:#a8221a">Bu cihaz dosya paylaşımına izin vermedi.</span> Alttaki butonla PDF\'i indirip WhatsApp\'ı açın.'; });
+  }
+  function svWaUygulama() {
+    var d = svWaDosya; if (!d) return;
+    satWaDosya = d; satWaIndir();
+    var q = (d.tel ? 'phone=' + d.tel + '&' : '') + 'text=' + encodeURIComponent(d.metin);
+    setTimeout(function () { location.href = 'whatsapp://send?' + q; }, 400);
+    el('svWaYedek').innerHTML = 'WhatsApp açılmadıysa: <a href="https://wa.me/' + d.tel + '?text=' + encodeURIComponent(d.metin) + '" target="_blank" rel="noopener">WhatsApp Web\'de aç</a>';
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -6964,9 +7025,12 @@
   img, video, canvas { max-width: 100%; }
   input, select, textarea { max-width: 100%; }
   table td, table th { overflow-wrap: anywhere; }
+
+  .svEkKutu { margin-top: 8px; }
+  .satWaPanel { background: #f3fbf6; border: 1px solid #bfe5cc; border-radius: 10px; padding: 10px 12px; margin-top: 6px; font-size: 13px; }
 </style>
 <script>
-  var UYG_SURUM = '20261210085649';
+  var UYG_SURUM = '20261210103743';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
