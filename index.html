@@ -1815,6 +1815,7 @@
       if (r.bildirildi && window.zilYukle) setTimeout(zilYukle, 500);
       spAcikZaman = 0; spVeri = null; if (r.paletler) { setTimeout(function () { el('mesaj').textContent += ' Palet sevk edildi: ' + r.paletler.join(', ') + '.'; }, 0); paletListeYukle(); }
       if (r.siparis || r.siparisHata) setTimeout(function () { spCikisMesaj(r); }, 0);
+      if (r.ozel && r.ozel.length) { setTimeout(function () { el('mesaj').textContent += ' Özel imalat: ' + r.ozel.map(function (o) { return o.no + ' ' + o.musteri + ' → ' + (o.durum === 'GÖNDERİLDİ' ? 'gönderildi' : 'kısmi ' + o.sevk + '/' + o.toplam); }).join(', ') + '.'; }, 0); ozVeri = null; }
       if (r.haber && r.haber.gonderildi) mesaj('Kaydedildi ✓ Fiş No: ' + r.fisNo + ' — ' + r.satirSayisi + ' çeşit, ' + r.toplamAdet + ' adet. ' + durumHedefAdi() + ' deposuna bildirildi.', 'ok');
       var ss = el('sayimSonuc');
       if (r.farklar) {
@@ -6926,7 +6927,8 @@
         '<div class="ozUst"><span><b>' + n + '</b> · ' + esc(x.musteri) + ' <small>(' + esc(x.kanal === 'E-TİCARET' ? 'E-Ticaret' : 'Fabrika') + ')</small></span><span class="ozDurum d' + esc(x.durum.charAt(0)) + '">' + esc(OZ_DURUM_AD[x.durum] || x.durum) + '</span></div>' +
         '<div class="ozUrun"><b>' + esc(x.adet) + '× ' + esc(x.kod) + '</b>' + (x.ad ? ' <small>' + esc(x.ad) + '</small>' : '') + '</div>' +
         '<div class="ozAlt">' + [x.renk ? 'Renk: ' + esc(x.renk) : '', x.yon && x.yon !== '-' ? 'Yön: ' + esc(x.yon) : '', x.aciklama && x.aciklama !== '-' ? esc(x.aciklama) : ''].filter(Boolean).join(' · ') + '</div>' +
-        '<div class="ozAlt">Sipariş ' + ozTarihYaz(x.siparisTarihi) + ' · Son depo teslim <b>' + ozTarihYaz(x.sonTeslim) + '</b>' + (x.depoTeslim ? ' · Depo teslim aldı ' + ozTarihYaz(x.depoTeslim) : '') + (x.gonderim ? ' · Gönderildi ' + ozTarihYaz(x.gonderim) : '') + ' ' + sure + '</div>' +
+        '<div class="ozAlt">Sipariş ' + ozTarihYaz(x.siparisTarihi) + ' · Son depo teslim <b>' + ozTarihYaz(x.sonTeslim) + '</b>' + (x.depoTeslim ? ' · Depo teslim aldı ' + ozTarihYaz(x.depoTeslim) : '') + (x.gonderim ? ' · Gönderildi ' + ozTarihYaz(x.gonderim) : '') + (x.durum === 'DEPODA' && x.sevk ? ' · <b>Sevk ' + x.sevk + '/' + x.adet + '</b>' : '') + ' ' + sure + '</div>' +
+        (x.fisler && x.fisler.length ? '<div class="ozAlt">Fişler: ' + x.fisler.map(function (f) { return '<a href="#" onclick="event.preventDefault();fisAc(\'' + esc(f) + '\')">' + esc(f) + '</a>'; }).join(', ') + '</div>' : '') +
         '<div class="ozBtn"><button class="btn ikincil" onclick="ozYazdir(\'' + n + '\')">🖨 Fişi yazdır</button>' +
         (x.durum === 'ÜRETİMDE' && duz ? '<button class="btn ikincil" onclick="ozFormAc(\'' + n + '\')">Düzenle</button>' : '') +
         (x.durum === 'ÜRETİMDE' && gir ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslim\')">✓ Depo teslim aldı</button>' : '') +
@@ -7446,7 +7448,7 @@
   }
 </style>
 <script>
-  var UYG_SURUM = '20261210153445';
+  var UYG_SURUM = '20261210154643';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
