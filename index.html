@@ -5798,11 +5798,17 @@
     }).join('');
     return '<div class="prfPdf" style="width:718px;background:#fff"><style>' + css + '.prfPdf{font-family:Arial,Helvetica,sans-serif;color:#1b1f2a;font-size:12px}</style>' + govde + '</div>';
   }
+  function pdfCubuksuz(is) {
+    var de = document.documentElement, eski = de.style.overflow, y = window.scrollY;
+    de.style.overflow = 'hidden';
+    var bitir = function () { de.style.overflow = eski; window.scrollTo(0, y); };
+    return Promise.resolve().then(is).then(function (x) { bitir(); return x; }, function (e) { bitir(); throw e; });
+  }
   function satPdfOlustur() {
-    return h2pHazir().then(function () {
+    return h2pHazir().then(function () { return pdfCubuksuz(function () {
       return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(satPdfHtml()).outputPdf('blob');
-    });
+    }); });
   }
   function satWaTel(t) {
     var d = String(t || '').replace(/\D/g, ''); if (!d) return '';
@@ -6715,10 +6721,10 @@
     var pan = el('svWaPanel'); pan.classList.remove('gizli');
     if (k.tur === 'ARIZA' && !k.ucret && !confirm('Bu kayda henüz ücret girilmemiş. Form fiyatsız gönderilecek. Devam edilsin mi?')) { pan.classList.add('gizli'); return; }
     pan.innerHTML = '⏳ PDF hazırlanıyor…';
-    h2pHazir().then(function () {
+    h2pHazir().then(function () { return pdfCubuksuz(function () {
       return html2pdf().set({ margin: [10, 10, 12, 10], image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(svFormHtml()).outputPdf('blob');
-    }).then(function (blob) {
+    }); }).then(function (blob) {
       var ad = (k.formNo + ' ' + (k.gonderen || '') + ' servis formu').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + '.pdf';
       var metin = 'Sayın ' + (k.gonderen || '') + ', ' + k.formNo + ' numaralı ' + (k.tur === 'ARIZA' ? 'arıza' : k.tur === 'DEĞİŞİM' ? 'değişim' : 'iade') + ' kaydınızın servis formu ektedir.' +
         (k.ucret ? ' Onarım ücreti: ' + k.ucret + '. Onarıma başlayabilmemiz için onayınızı rica ederiz.' : '') + ' İyi çalışmalar. AYAS';
@@ -7030,7 +7036,7 @@
   .satWaPanel { background: #f3fbf6; border: 1px solid #bfe5cc; border-radius: 10px; padding: 10px 12px; margin-top: 6px; font-size: 13px; }
 </style>
 <script>
-  var UYG_SURUM = '20261210103743';
+  var UYG_SURUM = '20261210105159';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
