@@ -2601,7 +2601,7 @@
   var P_ETIKET = {}, P_SABLON = {};
   var P_GRUP = [
     ['Okutma', ['okut_giris', 'okut_transfer', 'okut_cikis', 'okut_sayim']],
-    ['Bildirim', ['teslim_al', 'bilgi_eticaret', 'bilgi_bayi', 'bilgi_ihracat', 'bilgi_showroom']],
+    ['Bildirim', ['teslim_al', 'oz_teslim', 'bilgi_eticaret', 'bilgi_bayi', 'bilgi_ihracat', 'bilgi_showroom']],
     ['Raporlar ve hareketler', ['rapor', 'duzelt', 'sil']],
     ['Servis', ['sv_kabul', 'sv_depo', 'sv_servis', 'sv_satis', 'sv_sil']],
     ['Sipariş', ['siparis_gor', 'siparis_duzenle']],
@@ -6936,7 +6936,7 @@
         '<div class="ozBtn"><button class="btn ikincil" onclick="ozYazdir(\'' + n + '\')">🖨 Fişi yazdır</button>' +
         (x.durum === 'ÜRETİMDE' && duz ? '<button class="btn ikincil" onclick="ozFormAc(\'' + n + '\')">Düzenle</button>' : '') +
         (x.durum === 'ÜRETİMDE' && gir ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslim\')">✓ Ürün hazır</button>' : '') +
-        (x.durum === 'HAZIR' && (yetkiVar('teslim_al') || yetkiVar('okut_giris') || duz) && !ustaTek() ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslimAl\')">✓ Teslim aldım</button>' : '') +
+        (x.durum === 'HAZIR' && (yetkiVar('oz_teslim') || yetkiVar('okut_giris') || duz) && !ustaTek() ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslimAl\')">✓ Teslim aldım</button>' : '') +
         (x.durum === 'HAZIR' && (duz || yetkiVar('oz_usta')) ? '<button class="btn ikincil" onclick="ozAdim(\'' + n + '\',\'geriAl\')">Hazırı geri al</button>' : '') +
         (x.durum === 'DEPODA' && cik ? '<button class="btn" onclick="ozAdim(\'' + n + '\',\'gonder\')">Müşteriye gönderildi</button>' : '') +
         (x.durum === 'ÜRETİMDE' && duz ? '<button class="btn ikincil ozIptal" onclick="ozAdim(\'' + n + '\',\'iptal\')">İptal</button>' : '') +
@@ -7023,7 +7023,7 @@
 </script>
 <script>
   /* ===== Özel imalat ustası: yalnız Özel İmalat sekmesi ===== */
-  YETKI_KISA.oz_usta = 'Özel imalat ustası';
+  YETKI_KISA.oz_usta = 'Özel imalat ustası'; YETKI_KISA.oz_teslim = 'Özel imalat bildirimi';
   P_GRUP.forEach(function (g) { if (g[0] === 'Sipariş' && g[1].indexOf('oz_usta') < 0) g[1].push('oz_usta'); });
   function ustaTek() { return yetkiVar('oz_usta') && !yetkiVar('siparis_gor') && !yetkiVar('siparis_duzenle'); }
   var spYetkiUsta = spYetki;
@@ -7116,7 +7116,7 @@
   bildirimCiz = function () {
     var r = bildirimCizOz.apply(this, arguments);
     var l = (zilVeri && zilVeri.ozBekleyen) || [];
-    if (!zilVeri || !zilVeri.yetkili) return r;
+    if (!zilVeri || !zilVeri.ozYetkili) return r;
     var h = '<div class="bkBaslik">Özel imalat: teslim bekleyen ürünler (' + l.length + ')</div>' + (l.length ? l.map(function (x) {
       var n = esc(x.no);
       return '<div class="bkFis" style="border-left-color:#6a1b9a"><div class="ust"><b>' + n + ' · ' + esc(x.musteri) + '</b><span class="bkCip bek">Hazır</span></div>' +
@@ -7600,7 +7600,7 @@
   .pGosterBtn:hover { background: #e8eefc; }
 </style>
 <script>
-  var UYG_SURUM = '20261210164813';
+  var UYG_SURUM = '20261210165543';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
