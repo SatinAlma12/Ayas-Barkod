@@ -6766,6 +6766,29 @@
   }
 </script>
 <script>
+  /* ===== Mobil: geniş tablolar kart görünümüne geçer (sütun adı her değerin solunda) ===== */
+  var MKART_SEC = 'table.spTablo, table.satRapTab, table.satTab, table.istTablo';
+  function mKartEtiketle() {
+    Array.prototype.forEach.call(document.querySelectorAll(MKART_SEC), function (t) {
+      var bas = t.querySelector('thead tr') || Array.prototype.filter.call(t.rows, function (r) { return r.querySelector('th') && !r.querySelector('td'); })[0];
+      if (!bas) return;
+      var et = []; Array.prototype.forEach.call(bas.cells, function (c) { var n = c.colSpan || 1, tx = c.textContent.trim(); for (var i = 0; i < n; i++) et.push(tx); });
+      t.classList.add('mKart');
+      Array.prototype.forEach.call(t.rows, function (r) {
+        if (r === bas || !r.querySelector('td')) return;
+        var j = 0;
+        Array.prototype.forEach.call(r.cells, function (c) { if (c.tagName === 'TD') c.setAttribute('data-et', c.colSpan > 1 ? '' : (et[j] || '')); j += c.colSpan || 1; });
+      });
+    });
+  }
+  (function () {
+    var bekle = null;
+    new MutationObserver(function () { if (bekle) return; bekle = setTimeout(function () { bekle = null; mKartEtiketle(); }, 80); })
+      .observe(document.body, { childList: true, subtree: true });
+    mKartEtiketle();
+  })();
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -7138,9 +7161,28 @@
   [style*="font-size: 13px"] { text-transform: uppercase; }
   input, textarea, select, option, input::placeholder, textarea::placeholder { text-transform: none; }
 
+
+  /* ===== Mobil tablo → kart ===== */
+  @media (max-width: 640px) {
+    table.mKart { min-width: 0 !important; width: 100% !important; border: 0 !important; table-layout: auto !important; }
+    table.mKart colgroup, table.mKart thead, table.mKart tr:has(> th):not(:has(> td)) { display: none !important; }
+    table.mKart, table.mKart tbody, table.mKart tr, table.mKart td { display: block; width: auto !important; }
+    table.mKart tr { border: 1px solid #e1e6ef !important; border-radius: 10px; padding: 6px 10px; margin: 0 0 8px; background: #fff; }
+    table.mKart td { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0 !important; padding: 4px 0 !important; text-align: right !important; min-height: 0; white-space: normal !important; }
+    table.mKart td::before { content: attr(data-et); flex: none; max-width: 45%; text-align: left; font-size: 11.5px; font-weight: 600; color: #5b6475; text-transform: uppercase; }
+    table.mKart td[data-et=""] { display: block; text-align: left !important; }
+    table.mKart td[data-et=""]::before { display: none; }
+    table.mKart td[data-et=""]:empty { display: none; }
+    table.mKart td input, table.mKart td select { max-width: 55%; }
+    table.mKart td .spDuz, table.mKart td button { margin-left: auto; }
+    table.mKart td.ad, table.mKart td:has(> b + small) { display: block; text-align: left !important; font-size: 15px; padding-bottom: 6px !important; border-bottom: 1px dashed #e1e6ef !important; margin-bottom: 2px; }
+    table.mKart td.ad::before, table.mKart td:has(> b + small)::before { display: none; }
+    table.mKart td.ad small, table.mKart td:has(> b + small) small { display: block; }
+    .spSarma, .satTabKap { overflow-x: visible !important; }
+  }
 </style>
 <script>
-  var UYG_SURUM = '20261210141806';
+  var UYG_SURUM = '20261210145753';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
