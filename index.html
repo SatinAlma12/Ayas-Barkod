@@ -3362,7 +3362,7 @@
       var sira = {}, n = 0; g.satirlar.forEach(function (x) { if (x.durum === 'AÇIK') sira[x.no] = ++n; });  // öncelik sırası filtreden bağımsız
       html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
-        cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '')) + '</div></div>' +
+        cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
         '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
         satirlar.map(function (x) {
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
@@ -6789,6 +6789,82 @@
   })();
 </script>
 <script>
+  /* ===== Stok grupları: ÜRETİM · ÖZEL İMALAT · AL-SAT (ana sayfa üç sıra özet) ===== */
+  var DEPO_GRUP = { 'ÖZEL İMALAT': 'OZEL', 'AL-SAT': 'ALSAT' };
+  var GRUP_AD = { URETIM: 'Üretim stok', OZEL: 'Özel imalat stok', ALSAT: 'Al-sat stok' };
+  function depoGrup(y) { return DEPO_GRUP[y] || 'URETIM'; }
+  var okGrup = null;   // ana sayfa kartından açılan dökümün grubu
+  function spGrupCip(kod) {   // sipariş kartında özel imalat / al-sat depolarındaki stok
+    var y = (typeof stok !== 'undefined' && stok && stok[kod]) || {}, h = '';
+    Object.keys(DEPO_GRUP).forEach(function (d) { if (y[d]) h += '<span class="spCip mavi">' + (d === 'AL-SAT' ? 'Al-sat' : 'Özel imalat') + ' ' + spSayi(y[d]) + '</span>'; });
+    return h;
+  }
+  function pGrupHesap() {
+    var v = panelVeri, o = {}; ['URETIM', 'OZEL', 'ALSAT'].forEach(function (g) { o[g] = { stok: 0, giris: 0, cikis: 0, sayim: 0 }; });
+    if (!v) return o;
+    var st = v.stok || {}, yerler = st.yerler || [];
+    (st.satirlar || []).forEach(function (x) {
+      if (standMi(x.kod)) return;
+      var ayri = 0;
+      (x.yer || []).forEach(function (a, i) { var g = DEPO_GRUP[yerler[i]]; if (g) { o[g].stok += Number(a) || 0; ayri += Number(a) || 0; } });
+      o.URETIM.stok += (Number(x.toplam) || 0) - ayri;
+    });
+    ((v.hareket || {}).satirlar || []).forEach(function (x) {
+      if (x.gun !== v.bugun || standMi(x.kod) || x.not === 'AÇILIŞ SAYIMI') return;
+      if (x.tur === 'GİRİŞ' && SV_MUSTERI_YER.indexOf(x.hedef) < 0) o[depoGrup(x.hedef)].giris += Number(x.adet) || 0;
+      if (x.tur === 'ÇIKIŞ' && SV_MUSTERI_YER.indexOf(x.kaynak) < 0) o[depoGrup(x.kaynak)].cikis += Number(x.adet) || 0;
+    });
+    ((v.sayim || {}).satirlar || []).forEach(function (x) {
+      if (String(x.not || '').indexOf('AÇILIŞ SAYIMI') === 0 || standMi(x.kod)) return;
+      o[depoGrup(x.yer)].sayim += Number(x.sayilan) || 0;
+    });
+    return o;
+  }
+  (function () {   // iki yeni sıra + başlıklar
+    var ilk = el('pOzet'), kap = document.createElement('div');
+    kap.id = 'pGrupKap'; ilk.parentNode.insertBefore(kap, ilk); kap.appendChild(ilk);   // tek ızgara öğesi: masaüstü yerleşimi bozulmasın
+    var bas = function (t, id) { var d = document.createElement('div'); d.className = 'pGrupBaslik'; if (id) d.id = id; d.textContent = t; return d; };
+    ilk.parentNode.insertBefore(bas(GRUP_AD.URETIM), ilk);
+    var son = ilk;
+    [['OZEL', 'O'], ['ALSAT', 'A']].forEach(function (g) {
+      var b = bas(GRUP_AD[g[0]]), k = document.createElement('div');
+      k.className = 'ozetler'; k.id = 'pOzet' + g[1];
+      k.innerHTML = ilk.innerHTML.replace(/id="o(Stok|Giris|Cikis|Sayim)"/g, 'id="o$1' + g[1] + '"');
+      son.parentNode.insertBefore(b, son.nextSibling); b.parentNode.insertBefore(k, b.nextSibling); son = k;
+      var tur = ['STOK', 'GİRİŞ', 'ÇIKIŞ', 'SAYIM'];
+      Array.prototype.forEach.call(k.querySelectorAll('.ozet'), function (c, i) {
+        c.setAttribute('role', 'button'); c.style.cursor = 'pointer';
+        c.addEventListener('click', function () { okGrup = g[0]; okAc(tur[i]); });
+      });
+    });
+    Array.prototype.forEach.call(ilk.querySelectorAll('.ozet'), function (c) { c.addEventListener('click', function () { okGrup = 'URETIM'; }, true); });
+  })();
+  var panelCizGrup = panelCiz;
+  panelCiz = function () {
+    var r = panelCizGrup.apply(this, arguments);
+    if (!panelVeri) return r;
+    var o = pGrupHesap();
+    [['URETIM', ''], ['OZEL', 'O'], ['ALSAT', 'A']].forEach(function (g) {
+      var x = o[g[0]];
+      if (!el('oStok' + g[1])) return;
+      el('oStok' + g[1]).textContent = sayiYaz(x.stok); el('oGiris' + g[1]).textContent = sayiYaz(x.giris);
+      el('oCikis' + g[1]).textContent = sayiYaz(x.cikis); el('oSayim' + g[1]).textContent = sayiYaz(x.sayim);
+    });
+    return r;
+  };
+  // Döküm penceresi: hangi gruptan açıldıysa yalnız o grubun hareketleri
+  var okAcGrup = okAc;
+  okAc = function (tur) {
+    var g = okGrup; okGrup = null;
+    if (!g || tur === 'STOK' || !panelVeri) return okAcGrup(tur);
+    var v = panelVeri, yedek = { h: v.hareket, s: v.sayim };
+    v.hareket = Object.assign({}, v.hareket, { satirlar: ((yedek.h || {}).satirlar || []).filter(function (x) { return depoGrup(x.tur === 'ÇIKIŞ' ? x.kaynak : x.hedef) === g; }) });
+    v.sayim = Object.assign({}, v.sayim, { satirlar: ((yedek.s || {}).satirlar || []).filter(function (x) { return depoGrup(x.yer) === g; }) });
+    try { okAcGrup(tur); } finally { v.hareket = yedek.h; v.sayim = yedek.s; }
+    var b = el('okBaslik'); if (b) b.textContent = GRUP_AD[g].replace(' stok', '') + ' — ' + b.textContent;
+  };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -7180,9 +7256,14 @@
     table.mKart td.ad small, table.mKart td:has(> b + small) small { display: block; }
     .spSarma, .satTabKap { overflow-x: visible !important; }
   }
+
+  .pGrupBaslik { font-size: 12.5px; font-weight: 800; letter-spacing: .5px; color: #1f3f8f; text-transform: uppercase; margin: 14px 2px 6px; }
+  .pGrupBaslik:first-child { margin-top: 4px; }
+  #anaPanel > #pGrupKap { grid-column: 1 / -1; }
+  .spCip.mavi { background: #e8eefc; color: #1f3f8f; }
 </style>
 <script>
-  var UYG_SURUM = '20261210145753';
+  var UYG_SURUM = '20261210152627';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
