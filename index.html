@@ -965,7 +965,7 @@
   <div id="siparisEkran" class="kart gizli">
     <div class="spSekme" id="spSekme"><button data-t="sp" class="secili" onclick="spSekmeSec('sp')">Siparişler</button><button data-t="oz" onclick="spSekmeSec('oz')">Özel imalat <span id="ozSay" class="ozSay"></span></button></div>
     <div id="ozBolge" class="gizli">
-      <div class="spUst"><strong>Özel imalat siparişleri</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki" onclick="ozFormAc()">+ Yeni özel üretim talebi</button><button class="btn ikincil" onclick="ozExcel()">Excel</button><button class="btn ikincil" onclick="ozYukle(true)" aria-label="Yenile">↻</button></div></div>
+      <div class="spUst"><strong>Özel imalat siparişleri</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki ozYeniBtn" onclick="ozFormAc()">+ Yeni özel üretim talebi</button><button class="btn ikincil" onclick="ozExcel()">Excel</button><button class="btn ikincil" onclick="ozYukle(true)" aria-label="Yenile">↻</button></div></div>
       <div id="ozForm" class="spForm gizli"></div>
       <div id="ozMesaj" class="mesaj"></div>
       <div id="ozCipler" class="svCipler"></div>
@@ -6877,7 +6877,8 @@
 <script>
   /* ===== Siparişler → Özel İmalat (özel üretim talep fişi) ===== */
   var ozVeri = null, ozFiltre = 'URETIMDE', ozSekme = 'sp';
-  var OZ_DURUM_AD = { 'ÜRETİMDE': 'Üretimde', 'DEPODA': 'Depoda', 'GÖNDERİLDİ': 'Gönderildi', 'İPTAL': 'İptal' };
+  var OZ_DURUM_AD = { 'ÜRETİMDE': 'Üretim bekleniyor', 'DEPODA': 'Hazırlandı · depoda', 'GÖNDERİLDİ': 'Gönderildi', 'İPTAL': 'İptal' };
+  var OZ_GRUPLAR = ['ABS', 'OBS', 'YBS', '4KA', '7KA', 'KPP', 'KMP', 'KAP'];
   function ozBugun() { return ymd(new Date()); }
   function ozTarihYaz(g) { return g ? g.slice(8, 10) + '.' + g.slice(5, 7) + '.' + g.slice(0, 4) : ''; }
   function ozGunFark(g) { if (!g) return null; var a = new Date(g + 'T00:00:00'), b = new Date(ozBugun() + 'T00:00:00'); return Math.round((a - b) / 864e5); }
@@ -6909,7 +6910,7 @@
     l.forEach(function (x) { if (x.durum === 'ÜRETİMDE') say.URETIMDE++; if (ozGecikti(x)) say.GECIKEN++; if (x.durum === 'DEPODA') say.DEPODA++; if (x.durum === 'GÖNDERİLDİ') say['GÖNDERİLDİ']++; if (x.durum === 'İPTAL') say['İPTAL']++; });
     el('ozSay').textContent = say.URETIMDE ? say.URETIMDE : '';
     el('ozSay').classList.toggle('kirmizi', say.GECIKEN > 0);
-    var cip = [['URETIMDE', 'Üretimde'], ['GECIKEN', '⚠ Gecikmiş'], ['DEPODA', 'Depoda'], ['GÖNDERİLDİ', 'Gönderildi'], ['İPTAL', 'İptal'], ['', 'Tümü']];
+    var cip = [['URETIMDE', 'Üretim bekleniyor'], ['GECIKEN', '⚠ Gecikmiş'], ['DEPODA', 'Hazır · depoda'], ['GÖNDERİLDİ', 'Gönderildi'], ['İPTAL', 'İptal'], ['', 'Tümü']];
     el('ozCipler').innerHTML = cip.map(function (c) { return '<button class="svCip' + (ozFiltre === c[0] ? ' secili' : '') + (c[0] === 'GECIKEN' && say.GECIKEN ? ' ozKirmizi' : '') + '" onclick="ozFiltre=\'' + c[0] + '\';ozCiz()">' + c[1] + ' <b>' + say[c[0]] + '</b></button>'; }).join('');
     var ara = (el('ozAra').value || '').trim().toLocaleUpperCase('tr');
     var g = l.filter(function (x) {
@@ -6919,7 +6920,7 @@
       return !ara || [x.no, x.musteri, x.kod, x.ad, x.renk, x.yon, x.aciklama].join(' ').toLocaleUpperCase('tr').indexOf(ara) >= 0;
     });
     if (ozFiltre === 'URETIMDE' || ozFiltre === 'GECIKEN') g.sort(function (a, b) { return (a.sonTeslim || '9').localeCompare(b.sonTeslim || '9'); });
-    var duz = yetkiVar('siparis_duzenle'), gir = yetkiVar('okut_giris') || duz, cik = yetkiVar('okut_cikis') || duz;
+    var duz = yetkiVar('siparis_duzenle'), gir = yetkiVar('okut_giris') || duz || yetkiVar('oz_usta'), cik = (yetkiVar('okut_cikis') || duz) && !ustaTek();
     el('ozListe').innerHTML = g.length ? g.map(function (x) {
       var f = ozGunFark(x.sonTeslim), sure = x.durum !== 'ÜRETİMDE' ? '' : f < 0 ? '<span class="sure gecti">' + (-f) + ' gün gecikti</span>' : f === 0 ? '<span class="sure yakin">Bugün teslim</span>' : '<span class="sure ' + (f <= 2 ? 'yakin' : 'normal') + '">' + f + ' gün kaldı</span>';
       var n = esc(x.no);
@@ -6927,11 +6928,11 @@
         '<div class="ozUst"><span><b>' + n + '</b> · ' + esc(x.musteri) + ' <small>(' + esc(x.kanal === 'E-TİCARET' ? 'E-Ticaret' : 'Fabrika') + ')</small></span><span class="ozDurum d' + esc(x.durum.charAt(0)) + '">' + esc(OZ_DURUM_AD[x.durum] || x.durum) + '</span></div>' +
         '<div class="ozUrun"><b>' + esc(x.adet) + '× ' + esc(x.kod) + '</b>' + (x.ad ? ' <small>' + esc(x.ad) + '</small>' : '') + '</div>' +
         '<div class="ozAlt">' + [x.renk ? 'Renk: ' + esc(x.renk) : '', x.yon && x.yon !== '-' ? 'Yön: ' + esc(x.yon) : '', x.aciklama && x.aciklama !== '-' ? esc(x.aciklama) : ''].filter(Boolean).join(' · ') + '</div>' +
-        '<div class="ozAlt">Sipariş ' + ozTarihYaz(x.siparisTarihi) + ' · Son depo teslim <b>' + ozTarihYaz(x.sonTeslim) + '</b>' + (x.depoTeslim ? ' · Depo teslim aldı ' + ozTarihYaz(x.depoTeslim) : '') + (x.gonderim ? ' · Gönderildi ' + ozTarihYaz(x.gonderim) : '') + (x.durum === 'DEPODA' && x.sevk ? ' · <b>Sevk ' + x.sevk + '/' + x.adet + '</b>' : '') + ' ' + sure + '</div>' +
+        '<div class="ozAlt">Sipariş ' + ozTarihYaz(x.siparisTarihi) + ' · Son depo teslim <b>' + ozTarihYaz(x.sonTeslim) + '</b>' + (x.depoTeslim ? ' · Hazırlandı ' + ozTarihYaz(x.depoTeslim) : '') + (x.gonderim ? ' · Gönderildi ' + ozTarihYaz(x.gonderim) : '') + (x.durum === 'DEPODA' && x.sevk ? ' · <b>Sevk ' + x.sevk + '/' + x.adet + '</b>' : '') + ' ' + sure + '</div>' +
         (x.fisler && x.fisler.length ? '<div class="ozAlt">Fişler: ' + x.fisler.map(function (f) { return '<a href="#" onclick="event.preventDefault();fisAc(\'' + esc(f) + '\')">' + esc(f) + '</a>'; }).join(', ') + '</div>' : '') +
         '<div class="ozBtn"><button class="btn ikincil" onclick="ozYazdir(\'' + n + '\')">🖨 Fişi yazdır</button>' +
         (x.durum === 'ÜRETİMDE' && duz ? '<button class="btn ikincil" onclick="ozFormAc(\'' + n + '\')">Düzenle</button>' : '') +
-        (x.durum === 'ÜRETİMDE' && gir ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslim\')">✓ Depo teslim aldı</button>' : '') +
+        (x.durum === 'ÜRETİMDE' && gir ? '<button class="btn yesil" onclick="ozAdim(\'' + n + '\',\'teslim\')">✓ Ürün hazır</button>' : '') +
         (x.durum === 'DEPODA' && cik ? '<button class="btn" onclick="ozAdim(\'' + n + '\',\'gonder\')">Müşteriye gönderildi</button>' : '') +
         (x.durum === 'ÜRETİMDE' && duz ? '<button class="btn ikincil ozIptal" onclick="ozAdim(\'' + n + '\',\'iptal\')">İptal</button>' : '') +
         (x.durum === 'İPTAL' && duz ? '<button class="btn ikincil" onclick="ozAdim(\'' + n + '\',\'ac\')">Yeniden aç</button><button class="btn ikincil ozIptal" onclick="ozSil(\'' + n + '\')">Sil</button>' : '') + '</div></div>';
@@ -6947,14 +6948,14 @@
       '<div><label>Sipariş kanalı</label><div class="ozKanal"><label><input type="radio" name="ozKanal" value="FABRİKA"' + (!x || x.kanal !== 'E-TİCARET' ? ' checked' : '') + '> Fabrika</label><label><input type="radio" name="ozKanal" value="E-TİCARET"' + (x && x.kanal === 'E-TİCARET' ? ' checked' : '') + '> E-Ticaret</label></div></div></div>' +
       '<div class="iki"><div><label>Sipariş tarihi</label><input type="date" id="ozSipT" value="' + v('siparisTarihi', ozBugun()) + '"></div><div><label>Son depo teslim tarihi</label><input type="date" id="ozSonT" value="' + v('sonTeslim') + '"></div></div>' +
       '<label>Müşteri ismi</label><div class="spAc"><input type="text" id="ozMus" value="' + v('musteri') + '" autocomplete="off"><div id="ozMusOneri" class="spOneri gizli"></div></div>' +
-      '<div class="iki"><div><label>Stok kodu</label><div class="spAc"><input type="text" id="ozKod" value="' + v('kod') + '" autocomplete="off" placeholder="Kodu veya adını yazın"><div id="ozKodOneri" class="spOneri gizli"></div></div></div><div><label>Adet</label><input type="number" id="ozAdet" min="1" step="1" inputmode="numeric" value="' + v('adet') + '"></div></div>' +
+      '<div class="iki"><div><label>Stok kodu <small style="color:#5b6475">(ABS · OBS · YBS · 4KA · 7KA · KPP · KMP · KAP)</small></label><div class="spAc"><input type="text" id="ozKod" value="' + v('kod') + '" autocomplete="off" placeholder="Kodu veya adını yazın, listeden seçin"><div id="ozKodOneri" class="spOneri gizli"></div></div></div><div><label>Adet</label><input type="number" id="ozAdet" min="1" step="1" inputmode="numeric" value="' + v('adet') + '"></div></div>' +
       '<div class="iki"><div><label>Renk</label><input type="text" id="ozRenk" value="' + v('renk') + '" autocomplete="off" placeholder="örn. MAVİ KASA KIRMIZI PERVANE"></div><div><label>Yön</label><input type="text" id="ozYon" value="' + v('yon') + '" autocomplete="off" placeholder="—"></div></div>' +
       '<label>Ürün ek açıklaması</label><textarea id="ozAcik" rows="3" style="width:100%;box-sizing:border-box">' + v('aciklama') + '</textarea>' +
       '<div id="ozFormMesaj" class="mesaj"></div>' +
       '<div class="satir"><div><button class="btn" onclick="ozKaydet(true)">Kaydet ve fişi yazdır</button></div><div><button class="btn ikincil" onclick="ozKaydet(false)">Kaydet</button></div><div><button class="btn ikincil" onclick="el(\'ozForm\').classList.add(\'gizli\')">Vazgeç</button></div></div>';
     f.dataset.eski = x ? x.no : '';
     f.classList.remove('gizli'); f.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    spOneriKur('ozKod', 'ozKodOneri', function () { return (spUrunler || []).map(function (u) { return { b: u.kod, k: u.ad }; }); }, function (u) { if (u) el('ozKod').value = u.b; });
+    spOneriKur('ozKod', 'ozKodOneri', function () { return (spUrunler || []).filter(function (u) { return OZ_GRUPLAR.indexOf(urunGrubu(u.kod)) >= 0; }).map(function (u) { return { b: u.kod, k: u.ad }; }); }, function (u) { if (u) el('ozKod').value = u.b; });
     spOneriKur('ozMus', 'ozMusOneri', function () {
       var a = {}; Object.keys(siparisAcik || {}).forEach(function (m) { a[m] = 1; }); ((ozVeri && ozVeri.talepler) || []).forEach(function (t) { a[t.musteri] = 1; });
       return Object.keys(a).sort(function (p, q) { return p.localeCompare(q, 'tr'); }).map(function (m) { return { b: m }; });
@@ -6967,14 +6968,14 @@
     var m = el('ozFormMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Kaydediliyor…';
     api('POST', ist).then(function (j) {
       var t = j.sonuc.talep; f.classList.add('gizli');
-      ozMesaj(t.no + ' kaydedildi.' + (j.sonuc.urunListede ? '' : ' ⚠ ' + t.kod + ' ürün listesinde yok: depo teslim alınca stoğa girmez (yalnız tarih işlenir). Gerekirse ürünü listeye ekleyin.'), j.sonuc.urunListede ? 'ok' : 'bilgi');
+      ozMesaj(t.no + ' kaydedildi — üretim bekleniyor. Usta “Ürün hazır” deyince ÖZEL İMALAT deposunda görünür.', 'ok');
       return ozYukle(true);
     }).then(function () { if (yaz && ozVeri) { var t = ozVeri.talepler[0]; var no = f.dataset.eski || (ist.no || (t && t.no)); ozYazdir(no); } })
       .catch(function (e) { m.className = 'mesaj hata'; m.textContent = e.message; });
   }
   function ozAdim(no, adim) {
     var x = ozBul(no); if (!x) return;
-    var soru = { teslim: no + ' · ' + x.adet + '× ' + x.kod + '\n\nDepo teslim aldı olarak işaretlenecek' + ' ve ürün ÖZEL İMALAT deposuna girecek. Devam?', gonder: no + ' müşteriye gönderildi olarak işaretlenecek; ürün ÖZEL İMALAT deposundan çıkacak. Devam?', iptal: no + ' iptal edilsin mi?', ac: no + ' yeniden açılsın mı?' }[adim];
+    var soru = { teslim: no + ' · ' + x.adet + '× ' + x.kod + '\n\nÜrün hazır olarak işaretlenecek ve ' + x.adet + ' adet ÖZEL İMALAT deposunda görünecek. Devam?', gonder: no + ' müşteriye gönderildi olarak işaretlenecek; ürün ÖZEL İMALAT deposundan çıkacak. Devam?', iptal: no + ' iptal edilsin mi?', ac: no + ' yeniden açılsın mı?' }[adim];
     if (!confirm(soru)) return;
     ozMesaj('İşleniyor…', 'bilgi');
     api('POST', { pin: durum.pin, islem: 'ozDurum', no: no, adim: adim }).then(function (j) {
@@ -7013,6 +7014,42 @@
       XLSX.writeFile(wb, 'Ozel_Imalat_' + ymd(new Date()) + '.xlsx');
     }).catch(function (e) { alert(e.message); });
   }
+</script>
+<script>
+  /* ===== Özel imalat ustası: yalnız Özel İmalat sekmesi ===== */
+  YETKI_KISA.oz_usta = 'Özel imalat ustası';
+  P_GRUP.forEach(function (g) { if (g[0] === 'Sipariş' && g[1].indexOf('oz_usta') < 0) g[1].push('oz_usta'); });
+  function ustaTek() { return yetkiVar('oz_usta') && !yetkiVar('siparis_gor') && !yetkiVar('siparis_duzenle'); }
+  var spYetkiUsta = spYetki;
+  spYetki = function () { return spYetkiUsta() || yetkiVar('oz_usta'); };
+  var siparisAcUsta = siparisAc;
+  siparisAc = function () {
+    if (!ustaTek()) { document.body.classList.remove('ustaTek'); return siparisAcUsta.apply(this, arguments); }
+    var y = spYukle; spYukle = function () {};   // usta sipariş dökümünü görmez
+    try { siparisAcUsta.apply(this, arguments); } finally { spYukle = y; }
+    document.body.classList.add('ustaTek');
+    el('spSekme').classList.add('gizli'); spSekmeSec('oz');
+    el('sayfaBaslik') && (el('sayfaBaslik').textContent = 'Özel İmalat');
+  };
+  function ustaMenuAd() {
+    if (!durum.ben) return;
+    document.querySelectorAll('#yanMenu [data-n="siparis"], #altMenu [data-n="siparis"]').forEach(function (b) {
+      var t = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); }).pop();
+      if (!t) return;
+      if (!b.dataset.ilkAd) b.dataset.ilkAd = t.textContent;
+      t.textContent = ustaTek() ? ' Özel İmalat' : b.dataset.ilkAd;
+    });
+  }
+  var veriUygulaUsta = veriUygula;
+  veriUygula = function () {
+    var r = veriUygulaUsta.apply(this, arguments);
+    ustaMenuAd();
+    document.body.classList.toggle('ustaTek', ustaTek());
+    if (ustaTek()) setTimeout(function () { navGit('siparis'); }, 0);
+    return r;
+  };
+  var navGitUsta = navGit;
+  navGit = function (n) { if (ustaTek() && n !== 'siparis') n = 'siparis'; return navGitUsta.call(this, n); };
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -7446,9 +7483,12 @@
     #yazdirAlani tr.ozAcik td, #yazdirAlani tr.ozAcik th { height: 30mm; }
     .ozTeslim { border: 1px solid #000; text-align: center; font-size: 16pt; padding: 4mm; margin-top: 2mm; }
   }
+
+  body.ustaTek .ozYeniBtn { display: none !important; }
+  body.ustaTek #yanMenu [data-n]:not([data-n="siparis"]), body.ustaTek #altMenu [data-n]:not([data-n="siparis"]) { display: none !important; }
 </style>
 <script>
-  var UYG_SURUM = '20261210154643';
+  var UYG_SURUM = '20261210160406';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
