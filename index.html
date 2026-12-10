@@ -2375,8 +2375,18 @@
 
   // ---- Barkodla kayıt bulma ----
   function svBarkodBul() { el('svSecim').classList.add('gizli'); kameraAc('svBul'); }
+  function svFormNoAc(metin) {   // okunan servis etiketi (SRV / IAD / ARZ no) → kaydı aç
+    var V = String(metin || '').trim().toLocaleUpperCase('tr').replace(/İ/g, 'I');
+    if (!/^(SRV|IAD|ARZ)-?\d+$/.test(V)) return false;
+    V = V.replace(/^(SRV|IAD|ARZ)-?/, '$1-');
+    var kk = svKayitlar.filter(function (k) { return k.formNo === V || k.eskiNo === V; })[0];
+    if (kk) { svDetayAc(kk.formNo); return true; }
+    el('svSecim').className = 'mesaj hata'; el('svSecim').textContent = V + ' numaralı açık servis kaydı bulunamadı (kapanmış olabilir: “Kapananları da göster”i işaretleyip tekrar okutun).'; el('svSecim').classList.remove('gizli');
+    return true;
+  }
   function svAraBarkod() { var v = el('svAra').value.trim(), V = v.toLocaleUpperCase('tr'); var kk = svKayitlar.filter(function (k) { return k.formNo === V || k.eskiNo === V; })[0]; if (kk) { el('svAra').value = ''; svListeCiz(); svDetayAc(kk.formNo); return; } if (bul(v)) svBarkodSonuc(v); }
   function svBarkodSonuc(metin, secilen) {
+    if (!secilen && svFormNoAc(metin)) return;
     if (!secilen && bulHepsi(metin).length > 1) { urunSecici(bulHepsi(metin), metin, function (x) { svBarkodSonuc(metin, x); }); return; }
     var u = secilen || bul(metin);
     if (!u) { el('svSecim').className = 'mesaj hata'; el('svSecim').textContent = 'Bu barkod ürün listesinde yok: ' + metin; return; }
@@ -7127,9 +7137,10 @@
   [style*="font-size: 12px"],
   [style*="font-size: 13px"] { text-transform: uppercase; }
   input, textarea, select, option, input::placeholder, textarea::placeholder { text-transform: none; }
+
 </style>
 <script>
-  var UYG_SURUM = '20261210110544';
+  var UYG_SURUM = '20261210141806';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
