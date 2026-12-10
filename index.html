@@ -2351,7 +2351,7 @@
   function svUrunMetni(k) { return k.urunler.map(function (u) { return u.adet + '× ' + u.kod; }).join(', '); }
   function svSatirHtml(k) {
     var sr = svSure(k);
-    return '<div class="svSatir" onclick="svDetayAc(\'' + esc(k.formNo) + '\')"><div class="ust"><span><b>' + esc(k.formNo) + '</b> · ' + esc(svUrunMetni(k)) + '</span><span><span class="sure ' + sr.sinif + '">' + esc(sr.metin) + '</span><button class="svSilBtn" title="Kaydı sil" onclick="event.stopPropagation();svSil(\'' + esc(k.formNo) + '\')">🗑</button></span></div>' +
+    return '<div class="svSatir" onclick="svDetayAc(\'' + esc(k.formNo) + '\')"><div class="ust"><span><b>' + esc(svNoMetin(k)) + '</b> · ' + esc(svUrunMetni(k)) + '</span><span><span class="sure ' + sr.sinif + '">' + esc(sr.metin) + '</span><button class="svSilBtn" title="Kaydı sil" onclick="event.stopPropagation();svSil(\'' + esc(k.formNo) + '\')">🗑</button></span></div>' +
       '<div class="alt">' + esc(k.gonderen) + ' · ' + esc(k.tur) + ' · <b>' + esc(k.durum) + '</b></div></div>';
   }
   function svListeCiz() {
@@ -2391,7 +2391,7 @@
     kutu.innerHTML = '<b>' + esc(u.kod) + '</b> için ' + bulunan.length + ' açık kayıt var, hangisi?' +
       bulunan.map(function (k) {
         var x = k.urunler.filter(function (y) { return y.kod === u.kod; })[0];
-        return '<div class="svSatir" onclick="svDetayAc(\'' + esc(k.formNo) + '\')"><div class="ust"><span><b>' + esc(k.formNo) + '</b> · ' + esc(k.gonderen) + '</span><span>' + esc(new Date(k.gelis).toLocaleDateString('tr-TR')) + '</span></div><div class="alt">' + esc(x.sorun) + (x.seri ? ' · SN ' + esc(x.seri) : '') + ' · ' + esc(k.durum) + '</div></div>';
+        return '<div class="svSatir" onclick="svDetayAc(\'' + esc(k.formNo) + '\')"><div class="ust"><span><b>' + esc(svNoMetin(k)) + '</b> · ' + esc(k.gonderen) + '</span><span>' + esc(new Date(k.gelis).toLocaleDateString('tr-TR')) + '</span></div><div class="alt">' + esc(x.sorun) + (x.seri ? ' · SN ' + esc(x.seri) : '') + ' · ' + esc(k.durum) + '</div></div>';
       }).join('');
   }
 
@@ -2474,11 +2474,12 @@
   }
 
   // ---- Kayıt detayı ve adımlar ----
+  function svNoMetin(k) { return k.eskiNo && k.eskiNo !== k.formNo ? k.eskiNo + ' / ' + k.formNo : k.formNo; }
   function svDetayAc(formNo, bilgi) {
     var k = svKayitlar.filter(function (x) { return x.formNo === formNo; })[0] || svKayitlar.filter(function (x) { return x.eskiNo === formNo; })[0];
     if (!k) return;
     svAktif = k; el('svSecim').classList.add('gizli');
-    el('svBaslik').textContent = k.formNo + ' · ' + (k.tur === 'ARIZA' ? 'Arızalı ürün' : k.tur === 'İADE' ? 'İade' : k.tur === 'TÜR SEÇİLECEK' ? 'Arıza / İade (tür seçilecek)' : 'Değişim');
+    el('svBaslik').textContent = svNoMetin(k) + ' · ' + (k.tur === 'ARIZA' ? 'Arızalı ürün' : k.tur === 'İADE' ? 'İade' : k.tur === 'TÜR SEÇİLECEK' ? 'Arıza / İade (tür seçilecek)' : 'Değişim');
     var sr = svSure(k);
     var h = (bilgi ? '<div class="mesaj ok">' + esc(bilgi) + '</div>' : '') +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px"><span class="durumEtiket">' + esc(k.durum) + '</span><span class="sure ' + sr.sinif + '">' + esc(sr.metin) + '</span></div>' +
@@ -2824,7 +2825,7 @@
     var x = function (v) { return esc(v == null ? '' : v); }, isaret = function (b) { return b ? '☒' : '☐'; };
     var kisi = function (adimBas) { var l = k.log.filter(function (y) { return y.adim.indexOf(adimBas) === 0; }).pop(); return l ? x(l.kisi) + '<br><small>' + x(l.tarih) + '</small>' : ''; };
     var logo = document.querySelector('header .marka img').src;
-    var ust = '<div style="display:flex;justify-content:space-between;align-items:center"><img src="' + logo + '" style="height:40px"><div style="text-align:right"><b>FORM NO: ' + x(k.formNo) + '</b><br>GELİŞ TARİHİ: ' + x(new Date(k.gelis).toLocaleString('tr-TR').slice(0, 16)) + '</div></div>';
+    var ust = '<div style="display:flex;justify-content:space-between;align-items:center"><img src="' + logo + '" style="height:40px"><div style="text-align:right"><b>FORM NO: ' + x(svNoMetin(k)) + '</b><br>GELİŞ TARİHİ: ' + x(new Date(k.gelis).toLocaleString('tr-TR').slice(0, 16)) + '</div></div>';
     var musteri = '<table><tr><th style="width:30%">GÖNDEREN İSMİ</th><td colspan="3">' + x(k.gonderen) + '</td></tr><tr><th>İLETİŞİM NO</th><td colspan="3">' + x(k.iletisim) + '</td></tr>' +
       '<tr><th>SATIŞ KANALI</th><td colspan="3">' + isaret(k.kanal === 'E-TİCARET') + ' E-TİCARET &nbsp; ' + isaret(k.kanal === 'BAYİ') + ' BAYİ</td></tr>' +
       '<tr><th>SERVİSE GELİŞ ŞEKLİ</th><td colspan="3">' + isaret(k.gelisSekli === 'KARGO') + ' KARGO &nbsp; ' + isaret(k.gelisSekli === 'AMBAR') + ' AMBAR &nbsp; ' + isaret(k.gelisSekli === 'KENDİSİ') + ' KENDİSİ</td></tr>' +
@@ -7128,7 +7129,7 @@
   input, textarea, select, option, input::placeholder, textarea::placeholder { text-transform: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261210105823';
+  var UYG_SURUM = '20261210110544';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
