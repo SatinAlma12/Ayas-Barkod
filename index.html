@@ -3423,7 +3423,7 @@
     };
     var isaretle = function () { kutu.querySelectorAll('[data-i]').forEach(function (d, i) { d.classList.toggle('aktif', i === aktif); if (i === aktif) d.scrollIntoView({ block: 'nearest' }); }); };
     var secim = function (i) { var x = liste[i]; if (!x) return; inp.value = x.b; kutu.classList.add('gizli'); if (sec) sec(x); };
-    inp.addEventListener('focus', ciz); inp.addEventListener('input', function () { ciz(); if (sec) sec(null); });
+    inp.addEventListener('focus', ciz); inp.addEventListener('click', function () { if (kutu.classList.contains('gizli')) ciz(); }); inp.addEventListener('input', function () { ciz(); if (sec) sec(null); });
     inp.addEventListener('blur', function () { setTimeout(function () { kutu.classList.add('gizli'); }, 150); });
     inp.addEventListener('keydown', function (e) {
       if (kutu.classList.contains('gizli')) return;
@@ -3848,8 +3848,13 @@
   window.addEventListener('afterprint', function () { document.body.classList.remove('plBaski'); });
   // Palet müşteri önerisi: açık sipariş müşterileri + önceki paletler
   spOneriKur('paletMusteri', 'paletMusteriOneri', function () {
-    var a = {}; Object.keys(siparisAcik || {}).forEach(function (m) { a[m] = 1; }); paletVeri.forEach(function (p) { a[p.musteri] = 1; });
-    return Object.keys(a).sort(function (x, y) { return x.localeCompare(y, 'tr'); }).map(function (m) { return { b: m }; });
+    // Açık siparişi olan müşteriler (ihracat / yurt içi ayrı etiketli) + önceki paletlerin müşterileri; İHRACAT deposunda ihracat müşterileri üstte
+    var acik = siparisAcik || {}, ihrDepo = durum.kaynak === 'İHRACAT', a = {};
+    Object.keys(acik).forEach(function (m) { var u = m.toLocaleUpperCase('tr'); a[u] = { b: u, ihr: (spIhracatMus || []).indexOf(m) >= 0, n: Object.keys(acik[m]).length, sp: 1 }; });
+    paletVeri.forEach(function (p) { var u = String(p.musteri || '').toLocaleUpperCase('tr'); if (u && !a[u]) a[u] = { b: u, ihr: false, n: 0, sp: 0 }; });
+    var puan = function (x) { return x.sp ? (x.ihr === ihrDepo ? 0 : 1) : 2; };
+    return Object.keys(a).map(function (k) { return a[k]; }).sort(function (x, y) { return puan(x) - puan(y) || x.b.localeCompare(y.b, 'tr'); })
+      .map(function (x) { return { b: x.b, k: x.sp ? (x.ihr ? 'İHRACAT siparişi' : 'Yurt içi sipariş') + ' · ' + x.n + ' ürün bekliyor' : 'Siparişi yok (önceki palet)' }; });
   }, function (x) { if (x) { durum.paletMusteri = x.b; taslakYaz(); } });
   el('paletMusteri').addEventListener('change', function () { durum.paletMusteri = this.value; taslakYaz(); });
 </script>
@@ -7952,7 +7957,7 @@
   .plE .plSp { display: flex; justify-content: space-between; gap: 6mm; font-size: 18pt; border: 2px solid #000; padding: 2mm 4mm; margin: 0 0 5mm; }
 </style>
 <script>
-  var UYG_SURUM = '20261211143059';
+  var UYG_SURUM = '20261211144906';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
