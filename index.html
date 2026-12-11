@@ -1984,7 +1984,7 @@
           var hucre = r.yerler.map(function (y, k) { return s.yer[k] ? '<div>' + esc(y) + '<b' + (s.yer[k] < 0 ? ' class="eksi"' : '') + '>' + s.yer[k] + '</b></div>' : ''; }).join('');
           var dt = stokDurum(s);
           var ku = s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam;
-          html += '<div class="rsatir' + durumSinif(dt) + '"><div class="ust"><span><b>' + esc(s.kod) + '</b>' + durumRozet(dt) + '</span><span>Kullanılabilir <b' + (ku < 0 ? ' class="eksi"' : '') + '>' + ku + '</b></span></div><div class="alt">' + esc(s.ad) + (ku !== s.toplam ? ' · Kalan ' + s.toplam : '') + '</div>' +
+          html += '<div class="rsatir' + durumSinif(dt) + '"><div class="ust"><span><b>' + esc(s.kod) + '</b>' + durumRozet(dt) + '</span><span>Toplam <b>' + s.toplam + '</b> · Kullanılabilir <b' + (ku < 0 ? ' class="eksi"' : '') + '>' + ku + '</b></span></div><div class="alt">' + esc(s.ad) + '</div>' +
             (hucre ? '<div class="yerler">' + hucre + '</div>' : '<div class="alt">Hiçbir depoda stok yok</div>') + dokum(s) + sayimSatiri(s) + '</div>';
         }
       } else if (raporTuru === 'hareket') {
@@ -2034,7 +2034,7 @@
       var t = r.yerler.map(function () { return 0; }).concat([0]), tk = 0;
       liste.forEach(function (s) { if (standMi(s.kod)) return; s.yer.concat([s.toplam]).forEach(function (v, k) { t[k] += v; }); tk += (s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam); });
       var nb = 0, nk = 0; liste.forEach(function (s) { var d = stokDurum(s); if (d === 'BİTTİ') nb++; else if (d === 'KRİTİK') nk++; });
-      el('raporBilgi').innerHTML = liste.length + ' ürün · <b style="color:#d93025">' + nb + ' bitti</b> · <b style="color:#a37b00">' + nk + ' kritik</b><br>' + r.yerler.concat(['KALAN']).map(function (b, k) { return esc(b) + ': <b>' + t[k] + '</b>'; }).join(' · ') + ' · KULLANILABİLİR: <b>' + tk + '</b>';
+      el('raporBilgi').innerHTML = liste.length + ' ürün · <b style="color:#d93025">' + nb + ' bitti</b> · <b style="color:#a37b00">' + nk + ' kritik</b><br>' + r.yerler.concat(['TOPLAM STOK']).map(function (b, k) { return esc(b) + ': <b>' + t[k] + '</b>'; }).join(' · ') + ' · KULLANILABİLİR: <b>' + tk + '</b>';
       var yi2 = el('yerFiltre').value;
       el('lejantNot').textContent = 'Renk: ' + (yi2 === '' ? 'KULLANILABİLİR stoğa göre (' + (r.kullanilamaz || []).join(', ') + ' hariç)' : r.yerler[+yi2] + ' stoğuna göre') + (r.farkAciklama ? ' · ' + r.farkAciklama : '');
     } else if (raporTuru === 'iade') {
@@ -2195,10 +2195,15 @@
   function durumKul(s) { var v = s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam, k = s.kritik || 2; return v <= 0 ? 'BİTTİ' : (v < k ? 'KRİTİK' : ''); }
   function xlsStok(wb, r, liste, durumFn) {
     var d = liste.map(durumFn || durumKul);
-    sayfaEkle(wb, 'Stok', ['Stok Kodu', 'Ürün Adı', 'Barkod'].concat(r.yerler).concat(['KALAN', 'KULLANILABİLİR', 'Kritik Seviye', 'DURUM', 'SON SAYIM', 'Sayım Tarihi', 'O An Sistem', 'SAYIM FARKI']),
-      liste.map(function (s, i) { var y = s.sayim; return [s.kod, s.ad, s.barkod].concat(s.yer).concat([s.toplam, s.kullanilabilir, s.kritik, d[i]]).concat(y ? [y.adet, y.tarih, y.sistem, y.fark] : ['', '', '', '']); }),
+    var sat = liste.map(function (s, i) { var y = s.sayim; return [s.kod, s.ad, s.barkod].concat(s.yer).concat([s.toplam, s.kullanilabilir, s.kritik, d[i]]).concat(y ? [y.adet, y.tarih, y.sistem, y.fark] : ['', '', '', '']); });
+    // En alta TOPLAM satırı: her depo + toplam stok + kullanılabilir (stand ürünleri hariç)
+    var tt = r.yerler.map(function () { return 0; }), tTop = 0, tKul = 0;
+    liste.forEach(function (s) { if (standMi(s.kod)) return; s.yer.forEach(function (v, k) { tt[k] += Number(v) || 0; }); tTop += Number(s.toplam) || 0; tKul += Number(s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam) || 0; });
+    sat.push([]); sat.push(['TOPLAM', liste.length + ' ürün', ''].concat(tt).concat([tTop, tKul, '', '', '', '', '', '']));
+    sayfaEkle(wb, 'Stok', ['Stok Kodu', 'Ürün Adı', 'Barkod'].concat(r.yerler).concat(['TOPLAM STOK', 'KULLANILABİLİR', 'Kritik Seviye', 'DURUM', 'SON SAYIM', 'Sayım Tarihi', 'O An Sistem', 'SAYIM FARKI']),
+      sat,
       [18, 45, 16].concat(r.yerler.map(function () { return 13; })).concat([10, 15, 12, 10, 11, 16, 11, 12]),
-      function (i) { return d[i] === 'BİTTİ' ? RENK.bitti : (d[i] === 'KRİTİK' ? RENK.kritik : null); });
+      function (i) { return i >= d.length ? null : d[i] === 'BİTTİ' ? RENK.bitti : (d[i] === 'KRİTİK' ? RENK.kritik : null); });
   }
   function xlsHareket(wb, liste) {
     var sirali = liste.slice().reverse(); // eskiden yeniye
@@ -3978,7 +3983,7 @@
     var l = filtreliSatirlar(), urun = {}, top = function (f) { return l.reduce(function (a, s) { return a + (Number(f(s)) || 0); }, 0); };
     l.forEach(function (s) { urun[s.kod] = 1; });
     var ad = Object.keys(raporGrup).sort().join(' + '), k = [['Seçili Grup', ad], ['Ürün Çeşidi', Object.keys(urun).length]];
-    if (raporTuru === 'stok') k.push(['KALAN', top(function (s) { return s.toplam; })], ['Kullanılabilir', top(function (s) { return s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam; })]);
+    if (raporTuru === 'stok') k.push(['Toplam stok', top(function (s) { return s.toplam; })], ['Kullanılabilir', top(function (s) { return s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam; })]);
     else if (raporTuru === 'hareket') k.push(['Giriş', top(function (s) { return s.tur === 'GİRİŞ' && !standMi(s.kod) ? s.adet : 0; }) + ' ADET'], ['Çıkış', top(function (s) { return s.tur === 'ÇIKIŞ' && !standMi(s.kod) ? s.adet : 0; }) + ' ADET']);
     else if (raporTuru === 'sayim') k.push(['Sayılan', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.sayilan; })], ['Fark', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.fark; })]);
     else k.push(['Kayıt', l.length], ['Toplam', top(function (s) { return s.adet; }) + ' ADET']);
@@ -7957,7 +7962,7 @@
   .plE .plSp { display: flex; justify-content: space-between; gap: 6mm; font-size: 18pt; border: 2px solid #000; padding: 2mm 4mm; margin: 0 0 5mm; }
 </style>
 <script>
-  var UYG_SURUM = '20261211144906';
+  var UYG_SURUM = '20261211153204';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
