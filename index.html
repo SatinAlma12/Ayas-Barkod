@@ -7247,6 +7247,25 @@
     if (aciklama) d.insertBefore(t, aciklama.nextSibling); else d.appendChild(t);
     return r;
   };
+  /* ===== Servis formu tek A4 sayfaya sığsın: sıkı düzen + gerekirse orantılı küçültme ===== */
+  var svYazdirSigF = svYazdir;
+  svYazdir = function () {
+    var r = svYazdirSigF.apply(this, arguments);
+    if (svFormHtmlIcinde) return r;
+    var d = el('yazdirAlani'); if (!d || !d.firstChild || d.querySelector('.svKompakt')) return r;
+    Array.prototype.forEach.call(d.querySelectorAll('table'), function (t) { if (/^\s*İŞLEM GEÇMİŞİ/.test(t.textContent)) t.classList.add('svGecmis'); });
+    var w = document.createElement('div'); w.className = 'svKompakt';
+    while (d.firstChild) w.appendChild(d.firstChild);
+    d.appendChild(w);
+    try {
+      var o = document.createElement('div'); o.id = 'svOlcu'; o.innerHTML = '<div class="svKompakt">' + w.innerHTML + '</div><div id="svOlcuSayfa" style="height:270mm"></div>';
+      document.body.appendChild(o);
+      var h = o.firstChild.getBoundingClientRect().height, sayfa = el('svOlcuSayfa').getBoundingClientRect().height;
+      o.remove();
+      if (h > sayfa) w.style.zoom = Math.max(0.45, Math.floor(sayfa / h * 1000) / 1000);
+    } catch (e) {}
+    return r;
+  };
   var svFormHtmlIcinde = false;
   var svFormHtmlFoto = svFormHtml;
   svFormHtml = function () {
@@ -7811,9 +7830,28 @@
     table.mKart td:has(> .kod + small)::before, table.mKart td:has(> .kod:only-child)::before { display: none; }
     table.mKart td:has(> .kod + small) small { display: block; }
   }
+  #svOlcu { position: absolute; left: -10000px; top: 0; width: 186mm; visibility: hidden; font-family: Arial, sans-serif; color: #000; font-size: 11pt; }
+  #svOlcu table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  #svOlcu td, #svOlcu th { border: 1px solid #000; padding: 4px 6px; vertical-align: top; text-align: left; }
+  #svOlcu h2 { text-align: center; margin: 6px 0; font-size: 14pt; }
+  #svOlcu .imza td { height: 60px; width: 25%; }
+  #svOlcu .svFotoYaz { display: flex; flex-wrap: wrap; }
+  #svOlcu .svFotoYaz figure { margin: 0; text-align: center; }
+  #svOlcu .svFotoYaz img { object-fit: contain; border: 1px solid #bbb; }
+  #svOlcu .svFotoYaz figcaption { font-size: 7.5pt; }
+  #yazdirAlani .svKompakt table, #svOlcu .svKompakt table { margin: 3px 0; }
+  #yazdirAlani .svKompakt td, #yazdirAlani .svKompakt th, #svOlcu .svKompakt td, #svOlcu .svKompakt th { padding: 2px 5px; font-size: 9.5pt; }
+  #yazdirAlani .svKompakt h2, #svOlcu .svKompakt h2 { margin: 3px 0; font-size: 13pt; }
+  #yazdirAlani .svKompakt .imza td, #svOlcu .svKompakt .imza td { height: 42px; }
+  #yazdirAlani .svKompakt .svGecmis td, #svOlcu .svKompakt .svGecmis td { font-size: 8pt; padding: 1px 4px; }
+  #yazdirAlani .svKompakt .svFotoYaz, #svOlcu .svKompakt .svFotoYaz { gap: 2mm; }
+  #yazdirAlani .svKompakt .svFotoYaz figure, #svOlcu .svKompakt .svFotoYaz figure { width: 35mm; }
+  #yazdirAlani .svKompakt .svFotoYaz img, #svOlcu .svKompakt .svFotoYaz img { width: 35mm; height: 30mm; }
+  #yazdirAlani .svKompakt .svFotoYaz figcaption, #svOlcu .svKompakt .svFotoYaz figcaption { font-size: 6.5pt; }
+  @media print { #yazdirAlani .svKompakt, #yazdirAlani .svKompakt * { page-break-inside: auto; } }
 </style>
 <script>
-  var UYG_SURUM = '20261211122443';
+  var UYG_SURUM = '20261211124125';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
