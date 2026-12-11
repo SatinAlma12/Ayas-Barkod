@@ -4374,7 +4374,8 @@
     if (f.siparis && f.siparis.length) h += '<div class="fmNot" style="background:#eaf6ee;color:#1b6e35">Siparişten düşüldü: ' + f.siparis.map(function (x) { return esc(x.musteri) + ' · ' + esc(x.kod) + ' ' + x.adet + (x.durum !== 'AÇIK' ? ' (' + esc(x.durum.toLocaleLowerCase('tr')) + ')' : ''); }).join(', ') + '</div>';
     h += '<div class="fmDug"><button class="btn ikincil" onclick="fisYazdir()">Yazdır</button><button class="btn ikincil" onclick="fisExcel()">Excel</button>' +
       '<button class="btn ikincil" onclick="fisKapat();fisFiltreIlk(\'' + esc(f.no) + '\')">Raporda Göster</button>' +
-      (yetkiVar('sil') ? '<button class="btn kirmizi" onclick="fisSilModal()">Fişi Sil</button>' : '') + '</div>';
+      (yetkiVar('sil') ? '<button class="btn kirmizi" onclick="fisSilModal()">Fişi Sil</button>' : '') + '</div>' +
+      (f.tur === 'TRANSFER' && typeof atAday === 'function' && atAday(f.kaynak, f.hedef) ? '<button class="btn ikincil" style="margin-top:8px;font-size:13px" onclick="fisKapat();atOnizle(\'' + esc(f.no) + '\')">↺ ' + esc(f.hedef) + ' girişine çevir</button>' : '');
     el('fmIc').innerHTML = h;
   }
   function fisYazdir() {
@@ -7101,7 +7102,7 @@
         '<small>' + esc(f.okutan) + (f.not ? ' · ' + esc(f.not) : '') + '</small></div>' +
         '<span class="adet">' + sayiYaz(f.toplam) + '</span></div>' +
         (acik ? '<div class="sfDetay">' + f.kalemler.map(function (x) { return '<div><span><b>' + esc(x.kod) + '</b> <small>' + esc(x.ad) + '</small></span><b>' + sayiYaz(x.adet) + '</b></div>'; }).join('') + '</div>' : '') +
-        (atAday(f.kaynak, f.hedef) ? '<button class="btn ikincil atBtn" onclick="event.stopPropagation();atOnizle(\'' + n + '\')">↺ ' + esc(f.hedef) + ' girişine çevir</button>' : '');
+'';
     }).join('') : '<div class="bos">Henüz transfer yok.</div>';
   }
   var ekraniKurSf = ekraniKur;
@@ -7204,7 +7205,8 @@
       try { sonFisYukle(true); } catch (e) {} try { yukle(); } catch (e) {}
     }).catch(function (e) { b.disabled = false; b.textContent = 'Tekrar dene'; alert(e.message); });
   }
-  (function () {   // Son transferler başlığına "tümü" butonu
+  (function () {   // (kaldırıldı) Son transferler başlığında buton yok; araç fiş detayından açılır
+    return;
     var k = el('sonFisKart'); if (!k) return;
     var bas = k.querySelector('div'), b = document.createElement('button');
     b.className = 'btn ikincil atTumBtn'; b.type = 'button'; b.textContent = 'Al-sat / Özel\'e çevir…'; b.onclick = atListe;
@@ -7857,7 +7859,7 @@
   .sonFisBolum .atBtn { margin: 0 0 8px !important; padding: 6px 10px !important; font-size: 13px !important; }
 </style>
 <script>
-  var UYG_SURUM = '20261211124338';
+  var UYG_SURUM = '20261211124615';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
