@@ -6791,7 +6791,7 @@
 </script>
 <script>
   /* ===== Mobil: geniş tablolar kart görünümüne geçer (sütun adı her değerin solunda) ===== */
-  var MKART_SEC = 'table.spTablo, table.satRapTab, table.satTab, table.istTablo';
+  var MKART_SEC = 'table.spTablo, table.satRapTab, table.satTab, table.istTablo, .mkTablo table';
   function mKartEtiketle() {
     Array.prototype.forEach.call(document.querySelectorAll(MKART_SEC), function (t) {
       var bas = t.querySelector('thead tr') || Array.prototype.filter.call(t.rows, function (r) { return r.querySelector('th') && !r.querySelector('td'); })[0];
@@ -6883,6 +6883,7 @@
   var okAcGrup = okAc;
   okAc = function (tur) {
     var g = okGrup; okGrup = null;
+    if (g && tur === 'STOK' && panelVeri) return grupStokAc(g);
     if (!g || tur === 'STOK' || !panelVeri) return okAcGrup(tur);
     var v = panelVeri, yedek = { h: v.hareket, s: v.sayim };
     v.hareket = Object.assign({}, v.hareket, { satirlar: ((yedek.h || {}).satirlar || []).filter(function (x) { return depoGrup(x.tur === 'ÇIKIŞ' ? x.kaynak : x.hedef) === g; }) });
@@ -7262,6 +7263,58 @@
     var pan = el('svWaPanel'); pan.classList.remove('gizli'); pan.innerHTML = '⏳ Fotoğraflar hazırlanıyor…';
     svFotoOnYukle(k).then(function () { svWhatsappFoto.apply(t, a); });
   };
+</script>
+<script>
+  /* ===== Ana sayfa: her grubun "Toplam stok" kartı kendi depolarını açar ===== */
+  var GS_DISI = ['İADE', 'ARIZALI', 'SERVİS DEPO', 'HURDA', 'PALETTE'];
+  var gsVeri = null;
+  function grupStokAc(g) {
+    var st = panelVeri.stok || {}, yerler = st.yerler || [];
+    var depolar = yerler.map(function (y, i) { return { y: y, i: i }; }).filter(function (d) {
+      return g === 'URETIM' ? !DEPO_GRUP[d.y] && GS_DISI.indexOf(d.y) < 0 : DEPO_GRUP[d.y] === g;
+    });
+    var dTop = {}, l = [];
+    (st.satirlar || []).forEach(function (x) {
+      if (standMi(x.kod)) return;
+      var dagilim = {}, t = 0;
+      depolar.forEach(function (d) { var a = Number((x.yer || [])[d.i]) || 0; if (a) { dagilim[d.y] = a; t += a; dTop[d.y] = (dTop[d.y] || 0) + a; } });
+      if (t) l.push({ kod: x.kod, ad: x.ad, t: t, d: dagilim });
+    });
+    l.sort(function (a, b) { return b.t - a.t || a.kod.localeCompare(b.kod, 'tr'); });
+    gsVeri = { g: g, l: l, dTop: dTop, depolar: depolar.map(function (d) { return d.y; }).filter(function (y) { return dTop[y]; }), filtre: '' };
+    gsCiz();
+    el('okModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+  }
+  function gsCiz() {
+    var v = gsVeri; if (!v) return;
+    var l = v.filtre ? v.l.filter(function (x) { return x.d[v.filtre]; }) : v.l;
+    var top = l.reduce(function (a, x) { return a + (v.filtre ? x.d[v.filtre] : x.t); }, 0);
+    el('okBaslik').textContent = GRUP_AD[v.g] + (v.filtre ? ' · ' + v.filtre : '') + ' · ' + sayiYaz(top) + ' ADET';
+    el('okAlt').textContent = l.length + ' ürün' + (v.g === 'URETIM' ? ' · arızalı / iade / servis / hurda hariç' : '');
+    var cip = v.depolar.length > 1 ? '<div class="gsCipler"><button class="' + (!v.filtre ? 'secili' : '') + '" onclick="gsVeri.filtre=\'\';gsCiz()">Tümü</button>' + v.depolar.map(function (y) {
+      return '<button class="' + (v.filtre === y ? 'secili' : '') + '" onclick="gsVeri.filtre=\'' + esc(y) + '\';gsCiz()">' + esc(y) + ' <i>' + sayiYaz(v.dTop[y]) + '</i></button>';
+    }).join('') + '</div>' : '';
+    el('okIc').innerHTML = cip + (l.length ? l.map(function (x) {
+      var dg = Object.keys(x.d);
+      return '<div class="fmSatir"><span><b>' + esc(x.kod) + '</b><small>' + esc(x.ad) + '</small>' + (!v.filtre && v.depolar.length > 1 ? '<small>' + dg.map(function (y) { return esc(y) + ' ' + sayiYaz(x.d[y]); }).join(' · ') + '</small>' : '') + '</span><b class="adet">' + sayiYaz(v.filtre ? x.d[v.filtre] : x.t) + '</b></div>';
+    }).join('') + (v.g === 'URETIM' ? '<button class="btn ikincil" style="margin-top:10px" onclick="okKapat();panelRapor(\'stok\')">Tam stok raporunu aç</button>' : '') : '<div class="bos">Bu grupta stok yok.</div>');
+  }
+  /* ===== Yazılan metinler büyük harfe çevrilir (firma, ürün, not…); kullanıcı adı / şifre / e-posta hariç ===== */
+  function buyukHarfAtla(e) {
+    var t = e.type;
+    if (e.tagName === 'TEXTAREA') return !!e.closest('[data-kucuk]');
+    if (e.tagName !== 'INPUT' || ['text', 'search', ''].indexOf(t) < 0) return true;
+    var id = (e.id || '') + ' ' + (e.name || '') + ' ' + (e.className || '');
+    return /kadi|sifre|eposta|mail|url|pin|pKadi/i.test(id) || !!e.closest('[data-kucuk]') || e.inputMode === 'email';
+  }
+  document.addEventListener('input', function (ev) {
+    var e = ev.target; if (!e || buyukHarfAtla(e) || ev.isComposing) return;
+    var v = e.value, b = v.toLocaleUpperCase('tr');
+    if (b === v) return;
+    var s1 = e.selectionStart, s2 = e.selectionEnd;
+    e.value = b;
+    try { if (b.length === v.length && s1 != null) e.setSelectionRange(s1, s2); } catch (x) {}
+  }, true);
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -7742,9 +7795,25 @@
   .svCipBiten.secili { background: #2e7d32 !important; color: #fff !important; }
   .svDagitIzgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
   .svDagitIzgara .btn { margin: 0; }
+  .gsCipler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .gsCipler button { border: 1px solid #d5dcea; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #1d2433; cursor: pointer; }
+  .gsCipler button i { font-style: normal; color: #5b6475; margin-left: 2px; }
+  .gsCipler button.secili { background: #2550b0; border-color: #2550b0; color: #fff; } .gsCipler button.secili i { color: #dbe5ff; }
+  input:not([type=password]):not([type=email]):not([type=number]), textarea { text-transform: none; }
+  @media (max-width: 640px) {
+    #mkKutu .mkUst { flex-wrap: wrap; }
+    #mkKutu .mkUst > div:first-child { flex: 1 1 100%; min-width: 0; }
+    #mkKutu .mkUst h3 { overflow-wrap: anywhere; }
+    #mkKutu .mkUst button { margin-left: 0 !important; flex: 1 1 auto; }
+    .mkTablo { background: transparent; border: 0; overflow: visible; }
+    .mkTablo table.mKart td { font-size: 13px; }
+    table.mKart td:has(> .kod + small), table.mKart td:has(> .kod:only-child) { display: block; text-align: left !important; font-size: 15px; padding-bottom: 6px !important; border-bottom: 1px dashed #e1e6ef !important; margin-bottom: 2px; overflow-wrap: anywhere; }
+    table.mKart td:has(> .kod + small)::before, table.mKart td:has(> .kod:only-child)::before { display: none; }
+    table.mKart td:has(> .kod + small) small { display: block; }
+  }
 </style>
 <script>
-  var UYG_SURUM = '20261211121534';
+  var UYG_SURUM = '20261211122443';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
