@@ -7089,15 +7089,19 @@
       .catch(function (e) { el('sonFisListe').innerHTML = '<div class="bos">Yüklenemedi: ' + esc(e.message) + '</div>'; });
   }
   var sonFisVeri = [];
-  function sonFisCiz(l) {
+  function sonFisCiz(l) {   // Ana sayfadaki "Son işlemler" görünümü; tıklayınca fiş detayı (hareketler) açılır
     if (l) sonFisVeri = l;
+    var g = TUR_GORUNUM['TRANSFER'], fisGor = yetkiVar('rapor');
     el('sonFisListe').innerHTML = sonFisVeri.length ? sonFisVeri.map(function (f) {
-      var acik = sonFisAcik === f.no;
-      return '<div class="sfSatir' + (acik ? ' acik' : '') + '" onclick="sonFisAcik=sonFisAcik===\'' + esc(f.no) + '\'?\'\':\'' + esc(f.no) + '\';sonFisCiz()">' +
-        '<div class="sfUst"><span><b>' + esc(f.no) + '</b> · ' + esc(f.kaynak) + ' → ' + esc(f.hedef) + '</span><b class="sfAdet">' + sayiYaz(f.toplam) + ' adet</b></div>' +
-        '<small>' + esc(f.tarih) + ' · ' + esc(f.okutan) + ' · ' + f.kalemler.length + ' çeşit' + (f.not ? ' · ' + esc(f.not) : '') + '</small>' +
-        (acik ? '<div class="sfDetay">' + f.kalemler.map(function (x) { return '<div><span><b>' + esc(x.kod) + '</b> <small>' + esc(x.ad) + '</small></span><b>' + sayiYaz(x.adet) + '</b></div>'; }).join('') +
-          (atAday(f.kaynak, f.hedef) ? '<button class="btn ikincil atBtn" onclick="event.stopPropagation();atOnizle(\'' + esc(f.no) + '\')">↺ ' + esc(f.hedef) + ' girişine çevir</button>' : '') + '</div>' : '') + '</div>';
+      var acik = sonFisAcik === f.no, n = esc(f.no);
+      var tik = fisGor ? 'fisAc(\'' + n + '\')' : 'sonFisAcik=sonFisAcik===\'' + n + '\'?\'\':\'' + n + '\';sonFisCiz()';
+      var urun = f.kalemler.length === 1 ? f.kalemler[0].kod : f.kalemler.length + ' çeşit ürün';
+      return '<div class="sonSatir tikla sfSon" style="--c:' + g.c + '" role="button" onclick="' + tik + '"><svg class="ikon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + g.d + '</svg>' +
+        '<div><b>' + n + ' · ' + esc(urun) + '</b><small>' + esc(f.tarih) + ' · ' + esc(f.kaynak) + ' → ' + esc(f.hedef) + '</small>' +
+        '<small>' + esc(f.okutan) + (f.not ? ' · ' + esc(f.not) : '') + '</small></div>' +
+        '<span class="adet">' + sayiYaz(f.toplam) + '</span></div>' +
+        (acik ? '<div class="sfDetay">' + f.kalemler.map(function (x) { return '<div><span><b>' + esc(x.kod) + '</b> <small>' + esc(x.ad) + '</small></span><b>' + sayiYaz(x.adet) + '</b></div>'; }).join('') + '</div>' : '') +
+        (atAday(f.kaynak, f.hedef) ? '<button class="btn ikincil atBtn" onclick="event.stopPropagation();atOnizle(\'' + n + '\')">↺ ' + esc(f.hedef) + ' girişine çevir</button>' : '');
     }).join('') : '<div class="bos">Henüz transfer yok.</div>';
   }
   var ekraniKurSf = ekraniKur;
@@ -7849,9 +7853,11 @@
   #yazdirAlani .svKompakt .svFotoYaz img, #svOlcu .svKompakt .svFotoYaz img { width: 35mm; height: 30mm; }
   #yazdirAlani .svKompakt .svFotoYaz figcaption, #svOlcu .svKompakt .svFotoYaz figcaption { font-size: 6.5pt; }
   @media print { #yazdirAlani .svKompakt, #yazdirAlani .svKompakt * { page-break-inside: auto; } }
+  .sonFisBolum .sonSatir.sfSon { padding-left: 4px; padding-right: 4px; }
+  .sonFisBolum .atBtn { margin: 0 0 8px !important; padding: 6px 10px !important; font-size: 13px !important; }
 </style>
 <script>
-  var UYG_SURUM = '20261211124125';
+  var UYG_SURUM = '20261211124338';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
