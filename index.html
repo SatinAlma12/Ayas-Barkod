@@ -2009,7 +2009,7 @@
         }
         html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b></span><b' + (s.adet < 0 ? ' class="eksi"' : '') + '>' + s.adet + ' ADET</b></div><div class="alt">' + esc(s.ad) + '</div></div>';
       } else {
-        html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b> · ' + esc(s.yer) + '</span><span><b' + (s.fark < 0 ? ' class="eksi"' : '') + '>' + (s.fark > 0 ? '+' : '') + s.fark + '</b>' + (s.birlesik ? '' : (yetkiVar('duzelt') ? '<button class="silbtn duzbtn" style="color:#254BA0" onclick="sayimDuzelt(' + i + ')">Düzelt</button>' : '') + '<button class="silbtn" onclick="satirSilRapor(' + i + ')">Sil</button>') + '</span></div>' +
+        html += '<div class="rsatir"><div class="ust"><span><b>' + esc(s.kod) + '</b> · ' + esc(s.yer) + '</span><span><b' + (s.fark < 0 ? ' class="eksi"' : '') + '>' + (s.fark > 0 ? '+' : '') + s.fark + '</b>' + (s.birlesik ? (s.satirlar && !s.kapali ? (yetkiVar('duzelt') ? '<button class="silbtn duzbtn" style="color:#254BA0" onclick="sayimBirlesikIslem(' + i + ',\'duzelt\')">Düzelt</button>' : '') + '<button class="silbtn" onclick="sayimBirlesikIslem(' + i + ',\'sil\')">Sil</button>' : '') : (yetkiVar('duzelt') ? '<button class="silbtn duzbtn" style="color:#254BA0" onclick="sayimDuzelt(' + i + ')">Düzelt</button>' : '') + '<button class="silbtn" onclick="satirSilRapor(' + i + ')">Sil</button>') + '</span></div>' +
           '<div class="alt">' + esc(s.ad) + ' · sistem ' + s.sistem + ' · sayılan ' + (s.birlesik && s.parca.length > 1 ? '<b>' + s.parca.join(' + ') + ' = ' + s.sayilan + '</b>' : s.sayilan) + (s.not && !s.birlesik ? ' · ' + esc(s.not) : '') + '</div>' +
           '<div class="alt">' + esc(s.tarih) + ' · ' + (s.birlesik ? s.fisler.map(function (f) { return '<span class="fislink" onclick="fisFiltre(\'' + esc(f) + '\')">' + esc(f) + '</span>'; }).join(', ') : '<span class="fislink" onclick="fisFiltre(\'' + esc(s.fis) + '\')">' + esc(s.fis) + '</span>') + ' · ' + esc(s.okutan) + '</div></div>';
       }
@@ -2090,8 +2090,8 @@
     return '';
   }
   function duzeltilebilir(s) { return ['GİRİŞ', 'TRANSFER', 'ÇIKIŞ'].indexOf(s.tur) >= 0 && !/^(ARZ|IAD)-\d+/.test(s.not || ''); }
-  function sayimDuzelt(i) {
-    var s = filtreliSatirlar()[i]; if (!s) return;
+  function sayimDuzelt(i) { var s = filtreliSatirlar()[i]; if (s) sayimDuzeltSatir(s); }
+  function sayimDuzeltSatir(s) {
     var y = prompt(s.fis + ' · SAYIM · ' + s.kod + '\n' + s.ad + '\nŞu an sayılan: ' + s.sayilan + ' (sistem ' + s.sistem + ')\n\nDoğru sayılan adet:', String(s.sayilan));
     if (y === null) return;
     var adet = Number(String(y).trim().replace(',', '.'));
@@ -4026,10 +4026,10 @@
     l.slice().reverse().forEach(function (s) {   // rapor en yeni üstte gelir; eskiden yeniye topla
       var a = s.kod + '|' + s.yer + '|' + s.gun, x = aktif[a], ac = String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0;
       if (!x || ac || x.kapali) {   // açılış kendi başına kapalı sayım; sonrası yeni sayım
-        x = aktif[a] = { birlesik: true, kod: s.kod, ad: s.ad, yer: s.yer, gun: s.gun, sayilan: 0, parca: [], fisler: [], okutanlar: [], kapali: ac };
+        x = aktif[a] = { birlesik: true, kod: s.kod, ad: s.ad, yer: s.yer, gun: s.gun, sayilan: 0, parca: [], fisler: [], okutanlar: [], kapali: ac, satirlar: [] };
         gruplar.push(x);
       }
-      x.sayilan += Number(s.sayilan) || 0; x.parca.push(Number(s.sayilan) || 0);
+      x.sayilan += Number(s.sayilan) || 0; x.parca.push(Number(s.sayilan) || 0); x.satirlar.push(s);
       if (x.fisler.indexOf(s.fis) < 0) x.fisler.push(s.fis);
       if (s.okutan && x.okutanlar.indexOf(s.okutan) < 0) x.okutanlar.push(s.okutan);
       x.sistem = Number(s.sistem) || 0; x.tarih = s.tarih;
@@ -7574,6 +7574,98 @@
   }
 </script>
 <script>
+  /* ===== Yardım asistanı: sağ altta 💬; Gemini (yalnız kılavuz) — kota dolarsa kılavuzda arama ===== */
+  var asGecmis = [], asKilavuz = null, asAcik = false, asBekliyor = false;
+  var AS_EKRAN = { ana: 'Ana sayfa', okutma: 'Okutma', servis: 'Servis', rapor: 'Raporlar', siparis: 'Siparişler', ihracat: 'İhracat', personel: 'Kullanıcılar' };
+  var AS_HAZIR = ['Palet etiketi nasıl basılır?', 'İade ürünü nasıl teslim alırım?', 'Yanlış çıkışı nasıl düzeltirim?', 'Montaj girişini nasıl teslim alırım?'];
+  (function () {
+    var b = document.createElement('button'); b.id = 'asBtn'; b.type = 'button'; b.className = 'gizli'; b.setAttribute('aria-label', 'Yardım asistanı'); b.innerHTML = '💬';
+    b.onclick = function () { asAcik ? asKapat() : asAc(); };
+    var p = document.createElement('div'); p.id = 'asPanel'; p.className = 'gizli';
+    p.innerHTML = '<div class="asUst"><div class="asAv">🤖</div><div style="flex:1;min-width:0"><b>Ayas asistan</b><small>Programın kullanımı hakkında sorun</small></div><button type="button" class="asX" onclick="asKapat()" aria-label="Kapat">✕</button></div>' +
+      '<div id="asAkis" class="asAkis"></div>' +
+      '<form class="asAlt" onsubmit="event.preventDefault();asGonder()"><input type="text" id="asGir" data-kucuk="1" autocomplete="off" placeholder="Sorunu yaz…" maxlength="600"><button type="submit" aria-label="Gönder">➤</button></form>';
+    document.body.appendChild(b); document.body.appendChild(p);
+    setInterval(function () { var g = !el('girisEkrani') || el('girisEkrani').classList.contains('gizli'); b.classList.toggle('gizli', !g || !(window.durum && durum.pin)); if (!g && asAcik) asKapat(); }, 1000);
+  })();
+  function asAc() {
+    asAcik = true; el('asPanel').classList.remove('gizli'); el('asBtn').classList.add('acik');
+    if (!el('asAkis').childNodes.length) {
+      var ad = (durum.ben && durum.ben.ad ? durum.ben.ad.split(' ')[0] : '');
+      asBalon('bot', 'Merhaba' + (ad ? ' ' + ad : '') + ', ben programın yardım asistanıyım. Ne yapmak istiyorsun?');
+      var c = document.createElement('div'); c.className = 'asCipler';
+      c.innerHTML = AS_HAZIR.map(function (q) { return '<button type="button">' + esc(q) + '</button>'; }).join('');
+      c.querySelectorAll('button').forEach(function (x) { x.onclick = function () { el('asGir').value = x.textContent; asGonder(); }; });
+      el('asAkis').appendChild(c);
+    }
+    setTimeout(function () { el('asGir').focus(); }, 50);
+  }
+  function asKapat() { asAcik = false; el('asPanel').classList.add('gizli'); el('asBtn').classList.remove('acik'); }
+  function asMetinHtml(t) {   // güvenli: önce kaçır, sonra **kalın** ve satırlar
+    return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  }
+  function asBalon(kim, metin, ek) {
+    var d = document.createElement('div'); d.className = 'asB ' + (kim === 'ben' ? 'ben' : 'bot');
+    d.innerHTML = kim === 'ben' ? esc(metin) : asMetinHtml(metin) + (ek || '');
+    el('asAkis').appendChild(d); el('asAkis').scrollTop = el('asAkis').scrollHeight; return d;
+  }
+  function asGit(e) { asKapat(); navGit(e); }
+  function asPuan(no, p, b) { b.parentNode.innerHTML = '<small>Teşekkürler ✓</small>'; api('POST', { pin: durum.pin, islem: 'asistanPuan', no: no, puan: p }).catch(function () {}); }
+  function asKilavuzGetir() {
+    if (asKilavuz) return Promise.resolve(asKilavuz);
+    return panelGet('?islem=kilavuz&_=' + Date.now()).then(function (j) { asKilavuz = j.kilavuz || []; return asKilavuz; });
+  }
+  function asAra(soru) {   // yapay zeka yoksa: kılavuzda kelime eşleşmesi
+    var kok = function (w) { return w.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]/g, '').slice(0, 5); };
+    var k = soru.split(/\s+/).map(kok).filter(function (w) { return w.length >= 3 && ['nasıl', 'neden', 'nered', 'yapar', 'için', 'bunu', 'şunu'].indexOf(w) < 0; });
+    return (asKilavuz || []).map(function (b) {
+      var h = (b.baslik + ' ' + b.metin).toLocaleLowerCase('tr'), p = 0;
+      k.forEach(function (w) { if (h.indexOf(w) >= 0) p += (b.baslik.toLocaleLowerCase('tr').indexOf(w) >= 0 ? 3 : 1); });
+      return { b: b, p: p };
+    }).filter(function (x) { return x.p > 0; }).sort(function (a, b) { return b.p - a.p; }).slice(0, 2).map(function (x) { return x.b; });
+  }
+  function asYedek(soru, neden) {
+    asKilavuzGetir().then(function () {
+      var l = asAra(soru);
+      asBalon('bot', (neden ? neden + ' ' : '') + (l.length ? 'Kılavuzda şunları buldum:' : 'Kılavuzda bununla ilgili bir bölüm bulamadım. Yöneticinize (Metin Bey) sorun.'));
+      l.forEach(function (b) {
+        asBalon('bot', '**' + b.baslik + '**\n' + b.metin, b.ekran && AS_EKRAN[b.ekran] ? '<div class="asEk"><button type="button" onclick="asGit(\'' + b.ekran + '\')">→ ' + AS_EKRAN[b.ekran] + ' ekranına git</button></div>' : '');
+      });
+    }).catch(function (e) { asBalon('bot', 'Yardım yüklenemedi: ' + e.message); });
+  }
+  function asGonder() {
+    var g = el('asGir'), soru = g.value.trim(); if (!soru || asBekliyor) return;
+    g.value = ''; asBalon('ben', soru);
+    var c = el('asAkis').querySelector('.asCipler'); if (c) c.remove();
+    var yaz = asBalon('bot', '…'); yaz.classList.add('yaziyor'); asBekliyor = true;
+    api('POST', { pin: durum.pin, islem: 'asistan', soru: soru, gecmis: asGecmis.slice(-6) }).then(function (j) {
+      var r = j.sonuc || {}; yaz.remove(); asBekliyor = false;
+      if (r.ayarsiz || r.kota || r.hata) { asYedek(soru, r.kota ? (r.neden || 'Asistanın kotası doldu.') : r.hata ? r.hata : ''); return; }
+      asGecmis.push({ rol: 'ben', metin: soru }, { rol: 'bot', metin: r.cevap });
+      var ek = (r.ekran && AS_EKRAN[r.ekran] ? '<div class="asEk"><button type="button" onclick="asGit(\'' + r.ekran + '\')">→ ' + AS_EKRAN[r.ekran] + ' ekranına git</button></div>' : '') +
+        (r.no ? '<div class="asPuan"><button type="button" onclick="asPuan(\'' + r.no + '\',\'iyi\',this)">👍 İşe yaradı</button><button type="button" onclick="asPuan(\'' + r.no + '\',\'kotu\',this)">👎 Yaramadı</button></div>' : '');
+      asBalon('bot', r.cevap, ek);
+    }).catch(function (e) { yaz.remove(); asBekliyor = false; asYedek(soru, 'Asistana ulaşılamadı.'); });
+  }
+</script>
+<script>
+  /* ===== Sayım raporu (ürün bazında birleşik görünüm): düzelt / sil — birden çok fişte sayıldıysa hangi fiş olduğu sorulur ===== */
+  function sayimBirlesikIslem(i, ne) {
+    var s = filtreliSatirlar()[i]; if (!s || !s.satirlar) return;
+    var l = s.satirlar.slice().reverse(), sec = l[0];   // en yeni üstte
+    if (l.length > 1) {
+      var y = prompt(s.kod + ' · ' + s.yer + ' — bu ürün ' + l.length + ' fişte sayılmış (toplam ' + s.sayilan + '):\n\n' +
+        l.map(function (x, k) { return (k + 1) + ') ' + x.fis + ' · sayılan ' + x.sayilan + ' · ' + (x.okutan || '') + ' · ' + (x.tarih || ''); }).join('\n') +
+        '\n\n' + (ne === 'sil' ? 'Silinecek' : 'Düzeltilecek') + ' fişin numarasını yazın (1-' + l.length + '):', '1');
+      if (y === null) return;
+      var n = parseInt(y, 10); if (!(n >= 1 && n <= l.length)) { alert('1 ile ' + l.length + ' arasında bir sayı yazın.'); return; }
+      sec = l[n - 1];
+    }
+    if (ne === 'duzelt') sayimDuzeltSatir(sec);
+    else silIstegi(sec.fis, sec.kod, sec.fis + ' · SAYIM · ' + sec.kod + ' · ' + sec.yer + ' (sistem ' + sec.sistem + ', sayılan ' + sec.sayilan + ')');
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -8129,9 +8221,31 @@
   .svTurSatir { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid #edf0f4; }
   .svTurSatir span { overflow-wrap: anywhere; font-size: 13.5px; } .svTurSatir small { display: block; color: #5b6475; font-size: 12px; }
   .svTurSatir select { margin: 0; }
+  #asBtn { position: fixed; right: 18px; bottom: 18px; z-index: 8000; width: 56px; height: 56px; border-radius: 50%; border: 0; background: #2550b0; color: #fff; font-size: 26px; box-shadow: 0 6px 18px rgba(20,40,100,.35); cursor: pointer; }
+  #asBtn.acik { background: #1b2f6b; }
+  #asPanel { position: fixed; right: 18px; bottom: 84px; z-index: 8001; width: 370px; max-width: calc(100vw - 24px); height: 540px; max-height: calc(100vh - 110px); background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; overflow: hidden; }
+  #asPanel.gizli, #asBtn.gizli { display: none; }
+  .asUst { background: #1b2f6b; color: #fff; padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+  .asUst b { display: block; font-size: 14px; } .asUst small { display: block; font-size: 11.5px; opacity: .8; }
+  .asAv { width: 34px; height: 34px; border-radius: 50%; background: #2f4fa8; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .asX { border: 0; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
+  .asAkis { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #f6f8fc; }
+  .asB { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; text-transform: none; }
+  .asB.bot { align-self: flex-start; background: #fff; border: 1px solid #e3e8f2; color: #1d2433; }
+  .asB.ben { align-self: flex-end; background: #2550b0; color: #fff; }
+  .asB.yaziyor { color: #8a94a6; letter-spacing: 3px; }
+  .asCipler { display: flex; flex-wrap: wrap; gap: 6px; }
+  .asCipler button { border: 1px solid #c9d3e6; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: #1f3f8f; text-transform: none; }
+  .asEk { margin-top: 6px; } .asEk button { border: 0; background: #e6edf9; color: #1f3f8f; border-radius: 8px; padding: 5px 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .asPuan { margin-top: 6px; display: flex; gap: 6px; } .asPuan button { border: 1px solid #e3e8f2; background: #fff; border-radius: 8px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+  .asAlt { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #e3e8f2; background: #fff; margin: 0; }
+  .asAlt input { flex: 1; margin: 0; border-radius: 999px; text-transform: none; }
+  .asAlt button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #2550b0; color: #fff; font-size: 16px; cursor: pointer; flex: none; }
+  @media (max-width: 640px) { #asBtn { right: 12px; bottom: 78px; width: 50px; height: 50px; font-size: 22px; } #asPanel { right: 12px; left: 12px; width: auto; bottom: 136px; height: auto; top: 70px; max-height: none; } }
+  @media print { #asBtn, #asPanel { display: none !important; } }
 </style>
 <script>
-  var UYG_SURUM = '20261211161423';
+  var UYG_SURUM = '20261211165200';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
