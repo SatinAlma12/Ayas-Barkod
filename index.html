@@ -7582,13 +7582,14 @@
     var b = document.createElement('button'); b.id = 'asBtn'; b.type = 'button'; b.className = 'gizli'; b.setAttribute('aria-label', 'Yardım asistanı'); b.innerHTML = '💬';
     b.onclick = function () { asAcik ? asKapat() : asAc(); };
     var p = document.createElement('div'); p.id = 'asPanel'; p.className = 'gizli';
-    p.innerHTML = '<div class="asUst"><div class="asAv">🤖</div><div style="flex:1;min-width:0"><b>Ayas asistan</b><small>Programın kullanımı hakkında sorun</small></div><button type="button" class="asX" onclick="asKapat()" aria-label="Kapat">✕</button></div>' +
+    p.innerHTML = '<div class="asUst"><div style="flex:1;min-width:0"><div class="asLogo"><img id="asLogoImg" alt="Ayas"><span>ASİSTAN</span></div><small>Programın kullanımı hakkında sorun</small></div><button type="button" class="asX" onclick="asKapat()" aria-label="Kapat">✕</button></div>' +
       '<div id="asAkis" class="asAkis"></div>' +
       '<form class="asAlt" onsubmit="event.preventDefault();asGonder()"><input type="text" id="asGir" data-kucuk="1" autocomplete="off" placeholder="Sorunu yaz…" maxlength="600"><button type="submit" aria-label="Gönder">➤</button></form>';
     document.body.appendChild(b); document.body.appendChild(p);
     setInterval(function () { var g = !el('girisEkrani') || el('girisEkrani').classList.contains('gizli'); b.classList.toggle('gizli', !g || !(window.durum && durum.pin)); if (!g && asAcik) asKapat(); }, 1000);
   })();
   function asAc() {
+    if (!el('asLogoImg').src && el('girisLogo')) el('asLogoImg').src = el('girisLogo').src;
     asAcik = true; el('asPanel').classList.remove('gizli'); el('asBtn').classList.add('acik');
     if (!el('asAkis').childNodes.length) {
       var ad = (durum.ben && durum.ben.ad ? durum.ben.ad.split(' ')[0] : '');
@@ -8243,9 +8244,13 @@
   .asAlt button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #2550b0; color: #fff; font-size: 16px; cursor: pointer; flex: none; }
   @media (max-width: 640px) { #asBtn { right: 12px; bottom: 78px; width: 50px; height: 50px; font-size: 22px; } #asPanel { right: 12px; left: 12px; width: auto; bottom: 136px; height: auto; top: 70px; max-height: none; } }
   @media print { #asBtn, #asPanel { display: none !important; } }
+  .asLogo { display: inline-flex; align-items: center; gap: 8px; background: #fff; border-radius: 9px; padding: 5px 10px; }
+  .asLogo img { height: 22px; display: block; }
+  .asLogo span { font-size: 11px; font-weight: 800; color: #1f3f8f; letter-spacing: .5px; border-left: 1px solid #d5dbe6; padding-left: 8px; line-height: 1.2; }
+  .asUst > div > small { margin-top: 5px; }
 </style>
 <script>
-  var UYG_SURUM = '20261211165200';
+  var UYG_SURUM = '20261211165854';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
