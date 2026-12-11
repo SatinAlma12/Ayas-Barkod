@@ -2542,7 +2542,14 @@
       '<label>Satış kanalı</label><select id="svTurKanal">' + ['E-TİCARET', 'BAYİ'].map(function (x) { return '<option' + (x === k.kanal ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' + not +
       '<div class="satir"><div><button class="btn kirmizi" onclick="if(confirm(\'ARIZA seçilecek: ürün İADE → ARIZALI deposuna aktarılır ve montaj teşhisine gider. Devam?\'))svAdim(\'turSec\',{tur:\'ARIZA\',kanal:el(\'svTurKanal\').value})">Arıza (onarım)</button></div>' +
       '<div><button class="btn" onclick="svAdim(\'turSec\',{tur:\'İADE\',kanal:el(\'svTurKanal\').value})">İade</button></div>' +
-      '<div><button class="btn ikincil" onclick="svAdim(\'turSec\',{tur:\'DEĞİŞİM\',kanal:el(\'svTurKanal\').value})">Değişim</button></div></div>';
+      '<div><button class="btn ikincil" onclick="svAdim(\'turSec\',{tur:\'DEĞİŞİM\',kanal:el(\'svTurKanal\').value})">Değişim</button></div></div>' +
+      (k.urunler.length > 1 ? '<div class="svTurBol"><div class="bolumBaslik" style="margin-top:14px">Ya da ürün bazında seçin</div>' +
+        '<div style="font-size:12.5px;color:#5b6475;margin-bottom:6px">Farklı tür seçilen ürünler ayrı kayıt olarak açılır (ör. iadeler IAD-…, arızalılar ARZ-…).</div>' +
+        k.urunler.map(function (u, i) {
+          return '<div class="svTurSatir"><span><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (u.sorun ? '<small>' + esc(u.sorun) + '</small>' : '') + '</span>' +
+            '<select data-i="' + i + '" onchange="svTurBolKontrol()"><option value="">— Seçin —</option><option value="İADE">İade</option><option value="ARIZA">Arıza</option><option value="DEĞİŞİM">Değişim</option></select></div>';
+        }).join('') +
+        '<div id="svTurBolHata" class="mesaj hata gizli"></div><button class="btn" style="margin-top:8px" onclick="svTurBolKaydet()">Seçime göre ayır ve kaydet</button></div>' : '');
     else if (d === 'TEŞHİS BEKLİYOR') html = svTeshisHtml(k, not);
     else if (d === 'FİYATLANDIRMA BEKLİYOR') html = '<div class="bolumBaslik">Sıradaki adım: fiyatlandırma (satış temsilcisi)</div>' +
       '<div style="font-size:13px;margin-bottom:6px">Montajın bildirdiği sorunlar. ' + (k.garanti === 'KISMİ GARANTİ' ? 'Garanti içi kalemler ücretsizdir; yalnız <b>garanti dışı</b> kalemlere birim fiyat yazın:' : 'Her kalem için <b>birim fiyat</b> yazın:') + '</div>' +
@@ -2842,6 +2849,7 @@
         var var_ = svKayitlar.some(function (x) { return x.formNo === yk.formNo; });
         svKayitlar = var_ ? svKayitlar.map(function (x) { return x.formNo === yk.formNo ? yk : x; }) : [yk].concat(svKayitlar);
       });
+      if (r.ayrilan && istek.adim === 'turSec') { try { svYukle(); } catch (e) {} svDetayAc(r.kayit.formNo, 'Türe göre ayrıldı: bu kayıt ' + r.kayit.formNo + ' (' + r.kayit.urunler.map(function (u) { return u.adet + '× ' + u.kod; }).join(', ') + ') · ' + r.ayrilan.formNo + ' (' + r.ayrilan.urunler.map(function (u) { return u.adet + '× ' + u.kod; }).join(', ') + ')' + ((r.kayit.ayrilanlar || []).length > 1 ? ' · ' + r.kayit.ayrilanlar.slice(1).join(', ') : '') + ' kaydı açıldı.'); return; }
       if (r.ayrilan) { svDetayAc(r.kayit.formNo, 'Kısmi kontrol kaydedildi: uygun kısım → ' + r.kayit.durum + '. Reddedilen ' + r.ayrilan.urunler.map(function (u) { return u.adet + '× ' + u.kod; }).join(', ') + ' → ' + r.ayrilan.formNo + ' kaydına ayrıldı ve ARIZALI deposuna aktarıldı (satış müşteriyle görüşecek).'); return; }
       if (r.eski) { svDetayAc(r.kayit.formNo, r.eski.formNo + ' kapandı, ' + r.kayit.formNo + ' arıza kaydı açıldı (garanti dışı).' + (r.kayit.yer ? ' Ürün ' + r.kayit.yer + '\'da kalır.' : ' Ürün İADE → ARIZALI aktarıldı.')); return; }
       svDetayAc(r.kayit.formNo, 'Kaydedildi — yeni durum: ' + r.kayit.durum + (r.kayit.eskiNo && istek.adim === 'turSec' ? ' · Form no ' + r.kayit.eskiNo + ' → ' + r.kayit.formNo : ''));
@@ -7552,6 +7560,20 @@
   }
 </script>
 <script>
+  /* ===== Tür seçimi: ürün bazında (karışık iade / arıza → ayrı kayıtlar) ===== */
+  function svTurBolDeger() { return Array.prototype.map.call(document.querySelectorAll('.svTurBol select'), function (x) { return x.value; }); }
+  function svTurBolKontrol() { var h = el('svTurBolHata'); if (h) h.classList.add('gizli'); }
+  function svTurBolKaydet() {
+    var t = svTurBolDeger(), h = el('svTurBolHata');
+    if (t.some(function (x) { return !x; })) { h.textContent = 'Her ürün için tür seçin.'; h.classList.remove('gizli'); return; }
+    var ad = { 'ARIZA': 'Arıza', 'İADE': 'İade', 'DEĞİŞİM': 'Değişim' }, g = {};
+    svAktif.urunler.forEach(function (u, i) { (g[t[i]] = g[t[i]] || []).push(u.adet + '× ' + u.kod); });
+    var ozet = Object.keys(g).map(function (x) { return ad[x] + ': ' + g[x].join(', '); }).join('\n');
+    if (!confirm((Object.keys(g).length > 1 ? 'Kayıt türlere göre ayrılacak:\n\n' : '') + ozet + '\n\nArızalılar ARIZALI, iade/değişimler İADE deposuna aktarılır. Devam?')) return;
+    svAdim('turSec', { turlar: t, kanal: el('svTurKanal').value });
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -8104,9 +8126,12 @@
     #yazdirAlani table.sfT td.not { height: 7mm; }
     #yazdirAlani .sfKt { display: inline-block; width: 4.5mm; height: 4.5mm; border: 1px solid #000; text-align: center; line-height: 4.5mm; margin-left: 2mm; font-weight: 700; }
   }
+  .svTurSatir { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid #edf0f4; }
+  .svTurSatir span { overflow-wrap: anywhere; font-size: 13.5px; } .svTurSatir small { display: block; color: #5b6475; font-size: 12px; }
+  .svTurSatir select { margin: 0; }
 </style>
 <script>
-  var UYG_SURUM = '20261211155044';
+  var UYG_SURUM = '20261211161423';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
