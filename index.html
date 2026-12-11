@@ -7577,7 +7577,7 @@
   /* ===== Yardım asistanı: sağ altta 💬; Gemini (yalnız kılavuz) — kota dolarsa kılavuzda arama ===== */
   var asGecmis = [], asKilavuz = null, asAcik = false, asBekliyor = false;
   var AS_EKRAN = { ana: 'Ana sayfa', okutma: 'Okutma', servis: 'Servis', rapor: 'Raporlar', siparis: 'Siparişler', ihracat: 'İhracat', personel: 'Kullanıcılar' };
-  var AS_HAZIR = ['Palet etiketi nasıl basılır?', 'İade ürünü nasıl teslim alırım?', 'Yanlış çıkışı nasıl düzeltirim?', 'Montaj girişini nasıl teslim alırım?'];
+  var AS_HAZIR = ['İhracat deposunda kaç ürün var?', 'Bugün kaç giriş çıkış yapıldı?', 'Palet etiketi nasıl basılır?', 'Yanlış çıkışı nasıl düzeltirim?'];
   (function () {
     var b = document.createElement('button'); b.id = 'asBtn'; b.type = 'button'; b.className = 'gizli'; b.setAttribute('aria-label', 'Yardım asistanı'); b.innerHTML = '💬';
     b.onclick = function () { asAcik ? asKapat() : asAc(); };
@@ -8250,7 +8250,7 @@
   .asUst > div > small { margin-top: 5px; }
 </style>
 <script>
-  var UYG_SURUM = '20261211165854';
+  var UYG_SURUM = '20261211170811';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
