@@ -2370,7 +2370,7 @@
     var ara = el('svAra').value.trim().toLocaleUpperCase('tr');
     var urunKodlar = bulHepsi(ara).map(function (u) { return u.kod; });
     var l = svKayitlar.filter(function (k) {
-      if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF === 'BITEN') { if (k.durum !== 'KAPANDI') return false; } else if (svTurF && k.tur !== svTurF) return false;
+      if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF === 'BITEN') { if (k.durum !== 'KAPANDI') return false; } else if (svTurF === 'DAGIT') { if (k.durum !== 'DAĞITIM BEKLİYOR') return false; } else if (svTurF && k.tur !== svTurF) return false;
       if (!ara) return true;
       if (urunKodlar.length && k.urunler.some(function (u) { return urunKodlar.indexOf(u.kod) >= 0; })) return true;
       return icerir(ara, [k.formNo, k.eskiNo || '', k.gonderen, k.durum, k.tur, k.iletisim].concat(k.urunler.map(function (u) { return u.kod + ' ' + u.ad + ' ' + u.seri + ' ' + u.sorun; })));
@@ -4556,12 +4556,12 @@
     var l = panelVeri.servis, kutu = el('pServis');
     if (!l) { kutu.classList.add('gizli'); return; }
     kutu.classList.remove('gizli');
-    var st = panelVeri.stok || {}, yerler = st.yerler || [], mal = { 'ARIZALI': 0, 'İADE': 0, 'SERVİS DEPO': 0, 'HURDA': 0 };
+    var st = panelVeri.stok || {}, yerler = st.yerler || [], mal = { 'ARIZALI': 0, 'İADE': 0, 'SERVİS DEPO': 0, 'HURDA': 0, 'SERVİS DAĞITILMAMIŞ': 0 };
     (st.satirlar || []).forEach(function (x) { (x.yer || []).forEach(function (a, i) { if (mal.hasOwnProperty(yerler[i])) mal[yerler[i]] += Number(a) || 0; }); });
     var say = { 'ARIZA': 0, 'İADE': 0, 'DEĞİŞİM': 0 }; l.forEach(function (k) { say[k.tur] = (say[k.tur] || 0) + 1; });
     var sira = l.slice().sort(function (a, b) { return new Date(a.gelis) - new Date(b.gelis); }).slice(0, 6);
     el('pServisIc').innerHTML = '<div class="svOzet"><span class="ar">Arıza ' + say['ARIZA'] + '</span><span class="ia">İade ' + say['İADE'] + '</span>' + (say['DEĞİŞİM'] ? '<span class="dg">Değişim ' + say['DEĞİŞİM'] + '</span>' : '') + (say['TÜR SEÇİLECEK'] ? '<span class="dg">Tür seçilecek ' + say['TÜR SEÇİLECEK'] + '</span>' : '') +
-      '<span>Bekleyen ürün: Servis ' + mal['SERVİS DEPO'] + (mal['ARIZALI'] || mal['İADE'] ? ' · Arızalı ' + mal['ARIZALI'] + ' · İade ' + mal['İADE'] : '') + (mal['HURDA'] ? ' · Hurda ' + mal['HURDA'] : '') + '</span></div>' + svAktarBant(l) +
+      '<span>Bekleyen ürün: Servis ' + mal['SERVİS DEPO'] + (mal['ARIZALI'] || mal['İADE'] ? ' · Arızalı ' + mal['ARIZALI'] + ' · İade ' + mal['İADE'] : '') + (mal['HURDA'] ? ' · Hurda ' + mal['HURDA'] : '') + (mal['SERVİS DAĞITILMAMIŞ'] ? ' · Dağıtılmamış ' + mal['SERVİS DAĞITILMAMIŞ'] : '') + '</span></div>' + svAktarBant(l) +
       (sira.length ? sira.map(function (k) {
         return '<button class="svAna" onclick="svKayitAc(\'' + kacir(k.formNo) + '\')"><div class="u"><span><b>' + kacir(k.formNo) + '</b> · ' + kacir(k.gonderen) + ' <small style="display:inline">(' + kacir(k.kanal) + ')</small></span>' +
           '<span class="' + (/geçti/.test(k.kalan) ? 'gec' : '') + '" style="font-size:12px;white-space:nowrap">' + kacir(k.kalan) + '</span></div><small>' + kacir(k.durum) + ' · ' + kacir(k.urun) + '</small></button>';
@@ -4949,9 +4949,9 @@
     if (var_) setTimeout(function () { el('svFirma').focus(); }, 30);
   }
   var svTurF = '';
-  var SV_TUR_CIP = [['', 'Tümü'], ['AKTAR', '📦 Aktarım bekleyen'], ['ARIZA', 'Arıza'], ['İADE', 'İade'], ['DEĞİŞİM', 'Değişim'], ['TÜR SEÇİLECEK', 'Tür seçilecek'], ['BITEN', '✓ İşlemi bitenler']];
+  var SV_TUR_CIP = [['', 'Tümü'], ['AKTAR', '📦 Aktarım bekleyen'], ['DAGIT', '📍 Dağıtılmamış'], ['ARIZA', 'Arıza'], ['İADE', 'İade'], ['DEĞİŞİM', 'Değişim'], ['TÜR SEÇİLECEK', 'Tür seçilecek'], ['BITEN', '✓ İşlemi bitenler']];
   function svTurCiz() {
-    var say = { '': 0, BITEN: 0 }; svKayitlar.forEach(function (k) { if (k.durum === 'KAPANDI') say.BITEN++; if (k.durum === 'KAPANDI' && !el('svKapali').checked) return; say[''] ++; say[k.tur] = (say[k.tur] || 0) + 1; if (SV_AKTAR_DURUM.indexOf(k.durum) >= 0) say.AKTAR = (say.AKTAR || 0) + 1; });
+    var say = { '': 0, BITEN: 0 }; svKayitlar.forEach(function (k) { if (k.durum === 'KAPANDI') say.BITEN++; if (k.durum === 'KAPANDI' && !el('svKapali').checked) return; say[''] ++; say[k.tur] = (say[k.tur] || 0) + 1; if (SV_AKTAR_DURUM.indexOf(k.durum) >= 0) say.AKTAR = (say.AKTAR || 0) + 1; if (k.durum === 'DAĞITIM BEKLİYOR') say.DAGIT = (say.DAGIT || 0) + 1; });
     el('svTurFiltre').innerHTML = SV_TUR_CIP.filter(function (c) { return !c[0] || c[0] === 'BITEN' || say[c[0]] || svTurF === c[0]; }).map(function (c) {
       var bit = c[0] === 'BITEN';
       return '<button class="svCip' + (bit ? ' svCipBiten' : '') + (svTurF === c[0] ? ' secili' : '') + '" onclick="' + (bit ? 'svBitenSec()' : 'svTurF=\'' + c[0] + '\';svListeCiz()') + '">' + c[1] + (bit && !el('svKapali').checked ? '' : ' <i>' + (say[c[0]] || 0) + '</i>') + '</button>';
@@ -6593,7 +6593,7 @@
 <script>
   /* ===== Servis depo akışı: kabul → SERVİS DEPO, kararlar stoğa dokunmaz, depo aktarır, HURDA ===== */
   var SV_AKTAR_DURUM = ['TESLİME HAZIR', 'RAFA YERLEŞTİRİLECEK', 'GERİ GÖNDERİLECEK', 'HURDAYA AYRILACAK', 'YENİ ÜRÜN GÖNDERİLECEK'];
-  DURUM_ROL['GERİ GÖNDERİLECEK'] = 'depo'; DURUM_ROL['HURDAYA AYRILACAK'] = 'depo';
+  DURUM_ROL['GERİ GÖNDERİLECEK'] = 'depo'; DURUM_ROL['HURDAYA AYRILACAK'] = 'depo'; DURUM_ROL['DAĞITIM BEKLİYOR'] = 'satis';
   function svAktarBant(l) {
     var n = (l || []).filter(function (k) { return SV_AKTAR_DURUM.indexOf(k.durum) >= 0; });
     if (!n.length) return '';
@@ -6638,8 +6638,18 @@
     if (d === 'HURDAYA AYRILACAK') return '<div class="bolumBaslik">Sıradaki adım: hurdaya aktar (depo)</div>' + svGorevUst(k, 'Montaj: onarılamaz → ' + esc(yer) + ' → HURDA') + not + hurdaBtn.replace('btn ikincil svHurdaBtn', 'btn kirmizi') +
       '<div class="bolumBaslik" style="margin-top:14px">Ya da müşteri onarılmamış ürünü geri istiyorsa</div>' + teslimKutu +
       '<button class="btn ikincil" onclick="svAdim(\'teslim\')">Onarılmadan müşteriye gönderildi (çıkış)</button>';
+    if (d === 'RAFA YERLEŞTİRİLECEK') return '<div class="bolumBaslik">Sıradaki adım: depo teslim alacak</div>' + svGorevUst(k, 'Uygun bulundu: ürünü teslim al') +
+      '<div style="font-size:13px;color:#5b6475;margin-bottom:6px">Teslim alınca ürün <b>SERVİS DAĞITILMAMIŞ</b> deposuna girer; hangi depoya gideceğine satış karar verir.</div>' + not +
+      '<button class="btn yesil" onclick="svAdim(\'rafa\')">✓ Teslim aldım</button>';
+    if (d === 'DAĞITIM BEKLİYOR') return '<div class="bolumBaslik">Sıradaki adım: depoya dağıt (satış)</div>' +
+      '<div class="svGorev"><b>📍 Dağıtılmamış</b> · depo teslim aldı<div class="svGorevUrun">' + k.urunler.map(function (u) { return u.adet + '× ' + esc(u.kod); }).join(', ') + ' · şu an <b>SERVİS DAĞITILMAMIŞ</b>\'ta</div></div>' + not +
+      '<div class="svDagitIzgara">' + ['E-TİCARET', 'BAYİ', 'İHRACAT', 'SHOWROOM'].map(function (y) {
+        return '<button class="btn' + (y === k.kanal ? '' : ' ikincil') + '" onclick="if(confirm(\'Ürün SERVİS DAĞITILMAMIŞ → ' + y + ' deposuna aktarılacak. Devam?\'))svAdim(\'dagit\',{hedef:\'' + y + '\'})">' + y + '</button>';
+      }).join('') + '</div>';
     var h = svAdimPaneliSD(k);
-    if (d === 'TESLİME HAZIR') h = svGorevUst(k, 'Müşteriye teslim / stoğa al') + h + '<div class="bolumBaslik" style="margin-top:14px">Ya da onarılamadı / müşteri istemiyor</div>' + hurdaBtn;
+    if (d === 'TESLİME HAZIR') h = h.replace(/<div class="satir"><div><button class="btn ikincil" onclick="if\(confirm\('Ürün müşteriye gönderilmeyecek, E-TİCARET[\s\S]*$/, '') +
+      '<button class="btn ikincil" onclick="if(confirm(\'Ürün müşteriye gönderilmeyecek: depo teslim alır, SERVİS DAĞITILMAMIŞ deposuna girer, satış dağıtır. Devam?\'))svAdim(\'stogaAl\')">✓ Teslim aldım — stoğa al (dağıtılmamışa)</button>';
+    if (d === 'TESLİME HAZIR') h = svGorevUst(k, 'Müşteriye teslim et ya da teslim al (stoğa)') + h + '<div class="bolumBaslik" style="margin-top:14px">Ya da onarılamadı / müşteri istemiyor</div>' + hurdaBtn;
     if (d === 'RAFA YERLEŞTİRİLECEK') h = svGorevUst(k, 'Uygun bulundu: satılabilir depoya yerleştir') + h;
     if ((d === 'TEŞHİS BEKLİYOR' || d === 'ONARIMDA') && k.tur === 'ARIZA' && h)
       h += '<div class="svHurdaKutu"><div class="bolumBaslik" style="margin-top:0">Ürün onarılamıyor mu?</div><label>Neden onarılamıyor (zorunlu)</label><input type="text" id="svOnarilamazNot" autocomplete="off">' +
@@ -6666,7 +6676,7 @@
   yerListesi = function (alan) {
     var l = yerListesiSD(alan);
     if (durum.mod === 'SAYIM') return l;
-    return l.filter(function (y) { return y !== 'SERVİS DEPO' && !(y === 'HURDA' && durum.mod === 'GİRİŞ'); });
+    return l.filter(function (y) { return y !== 'SERVİS DEPO' && y !== 'SERVİS DAĞITILMAMIŞ' && !(y === 'HURDA' && durum.mod === 'GİRİŞ'); });
   };
 </script>
 <script>
@@ -7730,9 +7740,11 @@
   #yazdirAlani .svFotoYaz figcaption { font-size: 7.5pt; color: #444; }
   .svCipBiten { border-color: #2e7d32 !important; color: #2e7d32 !important; }
   .svCipBiten.secili { background: #2e7d32 !important; color: #fff !important; }
+  .svDagitIzgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .svDagitIzgara .btn { margin: 0; }
 </style>
 <script>
-  var UYG_SURUM = '20261211113846';
+  var UYG_SURUM = '20261211121534';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
