@@ -1211,6 +1211,7 @@
         <div id="paletDuzenNot" class="mesaj bilgi gizli"></div>
         <label>Palet kimin? (müşteri — zorunlu)</label>
         <div class="spAc"><input type="text" id="paletMusteri" autocomplete="off" placeholder="Örn. İHRACAT MISIR" oninput="durum.paletMusteri=this.value;taslakYaz()"><div id="paletMusteriOneri" class="spOneri gizli"></div></div>
+        <div id="plSpBilgi" class="gizli"></div>
         <details id="paletListeAc" class="plListe"><summary>Hazır paletler <span id="paletSay"></span></summary><div id="paletListe"><div class="bos">Yükleniyor…</div></div></details>
       </div>
       <div id="spCikisKutu" class="gizli">
@@ -3490,14 +3491,21 @@
       spAcikZaman = Date.now();
       panelGet('?islem=siparisAcik&_=' + Date.now()).then(function (j) { siparisAcik = j.siparisAcik || {}; if (j.ihracatMus) spIhracatMus = j.ihracatMus; spCikisKur(); }).catch(function () { spAcikZaman = 0; });
     }
-    var k = el('spCikisKutu'), acik = siparisAcik || {}, ihr = durum.kaynak === 'İHRACAT', ms = Object.keys(acik).filter(function (m) { return (spIhracatMus.indexOf(m) >= 0) === ihr; }).sort(function (a, b) { return a.localeCompare(b, 'tr'); });
-    var goster = durum.mod === 'ÇIKIŞ' && ms.length > 0;
+    var k = el('spCikisKutu'), acik = siparisAcik || {}, ihr = durum.kaynak === 'İHRACAT', srl = function (a, b) { return a.localeCompare(b, 'tr'); };
+    var paletli = (durum.paletler || []).length > 0;
+    // Paletli sevkiyatta (ihracat paletleri farklı depodan da çıkabilir) iki grup birlikte listelenir: depoya uygun grup üstte
+    var ms = Object.keys(acik).filter(function (m) { return (spIhracatMus.indexOf(m) >= 0) === ihr; }).sort(srl);
+    var ms2 = paletli ? Object.keys(acik).filter(function (m) { return (spIhracatMus.indexOf(m) >= 0) !== ihr; }).sort(srl) : [];
+    var goster = durum.mod === 'ÇIKIŞ' && (ms.length + ms2.length) > 0;
     k.classList.toggle('gizli', !goster);
     if (durum.mod !== 'ÇIKIŞ') durum.siparisMusteri = '';
     if (!goster) return;
-    if (!durum.siparisMusteri && durum.musteri) { var e = ms.filter(function (m) { return m.toLocaleUpperCase('tr') === durum.musteri.trim().toLocaleUpperCase('tr'); })[0]; if (e) durum.siparisMusteri = e; }
-    if (durum.siparisMusteri && ms.indexOf(durum.siparisMusteri) < 0) durum.siparisMusteri = '';
-    el('spCikisSec').innerHTML = '<option value="">— Siparişe bağlama' + (ihr ? ' (ihracat müşterileri)' : '') + ' —</option>' + ms.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('');
+    var tum = ms.concat(ms2);
+    if (!durum.siparisMusteri && durum.musteri) { var e = tum.filter(function (m) { return m.toLocaleUpperCase('tr') === durum.musteri.trim().toLocaleUpperCase('tr'); })[0]; if (e) durum.siparisMusteri = e; }
+    if (durum.siparisMusteri && tum.indexOf(durum.siparisMusteri) < 0) durum.siparisMusteri = '';
+    var opt = function (l) { return l.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join(''); };
+    el('spCikisSec').innerHTML = '<option value="">— Siparişe bağlama' + (!paletli && ihr ? ' (ihracat müşterileri)' : '') + ' —</option>' +
+      (ms2.length ? (ms.length ? '<optgroup label="' + (ihr ? 'İhracat siparişleri' : 'Yurt içi siparişler') + '">' + opt(ms) + '</optgroup>' : '') + '<optgroup label="' + (ihr ? 'Yurt içi siparişler' : 'İhracat siparişleri') + '">' + opt(ms2) + '</optgroup>' : opt(ms));
     el('spCikisSec').value = durum.siparisMusteri || '';
     spCikisBilgi();
   }
@@ -3826,6 +3834,7 @@
       var p = r[0], k = el('paletBaski');
       k.innerHTML = '<div class="plE"><div class="ust"><b>AYAS</b><span>' + esc(p.depo) + '<br>' + esc(plTarih(p.tarih)) + '</span></div>' +
         '<div class="no">' + esc(p.no) + '</div><div class="mus">' + esc(p.musteri) + '</div>' + (p.ulke ? '<div class="mus" style="font-size:22pt;margin-top:1mm">İHRACAT · ' + esc(p.ulke) + '</div>' : '') +
+        ((p.siparisNo && p.siparisNo.length) || p.siraToplam ? '<div class="plSp">' + (p.siparisNo && p.siparisNo.length ? '<span>SİPARİŞ: <b>' + esc(p.siparisNo.join(', ')) + '</b></span>' : '<span></span>') + (p.siraToplam ? '<span>PALET <b>' + p.sira + ' / ' + p.siraToplam + '</b></span>' : '') + '</div>' : '') +
         '<svg id="plBarkod"></svg><div class="barNo">' + esc(p.no) + '</div>' +
         '<table><thead><tr><th>Stok kodu</th><th>Ürün</th><th class="s">Adet</th></tr></thead><tbody>' +
         p.kalemler.map(function (x) { return '<tr><td><b>' + esc(x.kod) + '</b></td><td>' + esc(x.ad) + '</td><td class="s">' + x.adet + '</td></tr>'; }).join('') +
@@ -7354,6 +7363,67 @@
   }, true);
 </script>
 <script>
+  /* ===== Palet: siparişe bağlama (müşteri seçilince sipariş durumu + okutma kontrolü) ===== */
+  var plSpZaman = 0;
+  function plSpMusteri() {   // palet müşterisi açık siparişi olan bir müşteriyse siparişteki yazılışı
+    if (durum.mod !== 'PALET') return '';
+    var t = (el('paletMusteri').value || durum.paletMusteri || '').trim().toLocaleUpperCase('tr'); if (!t) return '';
+    return Object.keys(siparisAcik || {}).filter(function (m) { return m.toLocaleUpperCase('tr') === t; })[0] || '';
+  }
+  function plSpBaska(m) {   // aynı müşterinin diğer hazır paletlerindeki adetler (düzenlenen palet hariç)
+    var o = {};
+    (paletVeri || []).forEach(function (p) {
+      if (p.durum !== 'HAZIR' || p.no === durum.paletNo || p.musteri.toLocaleUpperCase('tr') !== m.toLocaleUpperCase('tr')) return;
+      p.kalemler.forEach(function (k) { o[k.kod] = (o[k.kod] || 0) + k.adet; });
+    });
+    return o;
+  }
+  function plSpKalan() {   // { kod: bu palete daha konabilecek adet } — sipariş kalanı − diğer hazır paletler
+    var m = plSpMusteri(); if (!m) return null;
+    var a = siparisAcik[m] || {}, b = plSpBaska(m), o = {};
+    Object.keys(a).forEach(function (k) { o[k] = Math.max(0, a[k] - (b[k] || 0)); });
+    return o;
+  }
+  function plSpCiz() {
+    var k = el('plSpBilgi'); if (!k) return;
+    if (durum.mod !== 'PALET') { k.classList.add('gizli'); return; }
+    if (Date.now() - plSpZaman > 15000 && durum.pin) {
+      plSpZaman = Date.now();
+      panelGet('?islem=siparisAcik&_=' + Date.now()).then(function (j) { siparisAcik = j.siparisAcik || {}; if (j.ihracatMus) spIhracatMus = j.ihracatMus; plSpCiz(); }).catch(function () { plSpZaman = 0; });
+    }
+    var yaz = (el('paletMusteri').value || '').trim(), m = plSpMusteri();
+    if (!yaz) { k.classList.add('gizli'); return; }
+    k.classList.remove('gizli');
+    if (!m) { k.innerHTML = '<div class="plSpYok">Bu müşterinin açık siparişi yok — palet siparişe bağlanmadan hazırlanır.</div>'; return; }
+    var a = siparisAcik[m] || {}, b = plSpBaska(m), bu = {};
+    durum.liste.forEach(function (s) { bu[s.kod] = (bu[s.kod] || 0) + s.adet; });
+    var kodlar = Object.keys(a).concat(Object.keys(bu).filter(function (x) { return !a.hasOwnProperty(x); }));
+    var ihr = (spIhracatMus || []).indexOf(m) >= 0;
+    k.innerHTML = '<div class="plSpBas">✓ Siparişe bağlı: <b>' + esc(m) + '</b>' + (ihr ? ' <span class="plSpIhr">İHRACAT</span>' : '') + '</div>' +
+      '<table class="plSpTab"><tr><th>Ürün</th><th>Sipariş</th><th>Diğer palet</th><th>Bu palet</th><th>Kalan</th></tr>' + kodlar.map(function (x) {
+        var sp = a[x] || 0, dg = b[x] || 0, bp = bu[x] || 0, kl = sp - dg - bp, yok = !a.hasOwnProperty(x);
+        return '<tr' + (yok || kl < 0 ? ' class="hata"' : '') + '><td><b>' + esc(x) + '</b></td><td>' + (yok ? '—' : sp) + '</td><td>' + (dg || '') + '</td><td class="bu">' + (bp || '') + '</td><td>' + (yok ? 'siparişte yok' : kl === 0 ? '0 ✓' : kl) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+  // Okutma kontrolü: çıkıştaki sipariş engeli paletteki siparişe de uygulanır
+  var ceSiparisPl = ceSiparis;
+  ceSiparis = function () { return durum.mod === 'PALET' ? plSpKalan() : ceSiparisPl(); };
+  var ceKontrolPl = ceKontrol;
+  ceKontrol = function (kod, adet) {
+    if (durum.mod !== 'PALET') return ceKontrolPl(kod, adet);
+    var a = plSpKalan(); if (!a) return null;
+    var m = plSpMusteri();
+    if (!a.hasOwnProperty(kod)) { var b = ceBenzer(kod, a); return '⛔ Okutulmadı: ' + kod + ' — ' + m + ' siparişinde bu ürün yok.' + (b ? ' Siparişteki benzer ürün: ' + b + '. Doğru koliyi okutun.' : ''); }
+    if (adet > a[kod]) return '⛔ ' + kod + ': siparişte bu palete kalan ' + a[kod] + ', okutulan ' + adet + ' olurdu — fazlası palete konamaz.';
+    return null;
+  };
+  var listeyiCizSp = listeyiCiz;
+  listeyiCiz = function () { var r = listeyiCizSp.apply(this, arguments); try { plSpCiz(); } catch (e) {} return r; };
+  el('paletMusteri').addEventListener('input', function () { plSpCiz(); });
+  el('paletMusteri').addEventListener('change', function () { plSpCiz(); });
+  el('paletMusteri').addEventListener('blur', function () { setTimeout(plSpCiz, 200); });
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -7869,9 +7939,20 @@
   @media print { #yazdirAlani .svKompakt, #yazdirAlani .svKompakt * { page-break-inside: auto; } }
   .sonFisBolum .sonSatir.sfSon { padding-left: 4px; padding-right: 4px; }
   .sonFisBolum .atBtn { margin: 0 0 8px !important; padding: 6px 10px !important; font-size: 13px !important; }
+  #plSpBilgi { margin: 8px 0 4px; }
+  .plSpYok { font-size: 13px; color: #5b6475; background: #f4f6fa; border-radius: 8px; padding: 8px 10px; }
+  .plSpBas { font-size: 13.5px; color: #1b6e35; background: #eaf6ee; border-radius: 8px 8px 0 0; padding: 7px 10px; overflow-wrap: anywhere; }
+  .plSpIhr { background: #1f3f8f; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+  .plSpTab { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #e3e8f2; border-top: 0; table-layout: fixed; }
+  .plSpTab th { text-align: right; font-weight: 600; color: #5b6475; padding: 5px 6px; font-size: 11.5px; }
+  .plSpTab th:first-child, .plSpTab td:first-child { text-align: left; width: 40%; }
+  .plSpTab td { text-align: right; padding: 5px 6px; border-top: 1px solid #edf0f4; overflow-wrap: anywhere; }
+  .plSpTab td.bu { color: #1f3f8f; font-weight: 700; }
+  .plSpTab tr.hata td { color: #b3261e; }
+  .plE .plSp { display: flex; justify-content: space-between; gap: 6mm; font-size: 18pt; border: 2px solid #000; padding: 2mm 4mm; margin: 0 0 5mm; }
 </style>
 <script>
-  var UYG_SURUM = '20261211140644';
+  var UYG_SURUM = '20261211143059';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
