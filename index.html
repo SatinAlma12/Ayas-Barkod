@@ -1487,8 +1487,10 @@
   /* ================= İşlem ve yer seçimi ================= */
   function yerleriDoldur() {
     ['kaynak', 'hedef'].forEach(function (id) {
-      var l = yerListesi(id), anahtar = l.join('|');
-      if (el(id).dataset.l !== anahtar) { el(id).innerHTML = l.map(function (y) { return '<option>' + esc(y) + '</option>'; }).join(''); el(id).dataset.l = anahtar; }
+      var l = yerListesi(id), say = durum.mod === 'SAYIM' && id === 'kaynak', anahtar = (say ? 'S|' : '') + l.join('|');
+      // Sayımda: SAYIM DEPO = standart üretim (genel) sayımı, İHRACAT = ayrı ihracat sayımı
+      var etiket = function (y) { return !say ? y : y === sayimYer ? y + ' — standart üretim sayımı' : y === 'İHRACAT' ? y + ' — ihracat sayımı (ayrı alan)' : y; };
+      if (el(id).dataset.l !== anahtar) { el(id).innerHTML = l.map(function (y) { return '<option value="' + esc(y) + '">' + esc(etiket(y)) + '</option>'; }).join(''); el(id).dataset.l = anahtar; }
     });
     // Moda uymayan eski seçim düzeltilir (örn. ÇIKIŞ'ta SAYIM DEPO seçilemez)
     if (durum.mod === 'GİRİŞ' && durum.hedef && yerListesi('hedef').indexOf(durum.hedef) < 0) durum.hedef = yerListesi('hedef')[0];
@@ -8285,7 +8287,7 @@
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
-  var UYG_SURUM = '20261214142720';
+  var UYG_SURUM = '20261214145805';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
