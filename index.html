@@ -3395,9 +3395,10 @@
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
           // Toplam ayrılan: ürünün açık siparişlerindeki ayrılanların toplamı, yalnız ilk satırda bir kez
           var ayrTop = sx === 0 ? satirlar.reduce(function (t, y) { return t + (y.durum === 'AÇIK' ? Number(y.ayrilan) || 0 : 0); }, 0) : null;
+          if (sx === 0) { window.spAyrDetay = window.spAyrDetay || {}; window.spAyrDetay[g.kod] = { kod: g.kod, ad: g.ad, stok: g.stok, l: satirlar.filter(function (y) { return y.durum === 'AÇIK'; }) }; }
           var btn = !duz ? '' : (acik ? '<button class="spDuz" onclick="spFormAc(\'' + esc(x.no) + '\')">Düzenle</button>' : '<button class="spDuz" onclick="spDurumDegis(\'' + esc(x.no) + '\',\'ac\')">Aç</button>');
           return '<tr class="' + (acik ? '' : 'kapali') + '"' + '' + '><td class="sira">' + (acik ? sira[x.no] + '.' : '') + '</td><td><b>' + '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>' + '</b>' + (x.ulke ? ' <small class="ihUlkeEt">' + esc(x.ulke) + '</small>' : '') + (acik ? '' : ' <small>(' + esc(x.durum.toLocaleLowerCase('tr')) + ')</small>') + '</td><td>' + spTarihYaz(x.tarih) +
-            '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s spAyrTop' + (ayrTop === null ? ' bos' : ayrTop > g.stok ? ' asim' : '') + '">' + (ayrTop === null ? '' : spSayi(ayrTop)) + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
+            '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s spAyrTop' + (ayrTop === null ? ' bos' : ayrTop > g.stok ? ' asim' : '') + '">' + (ayrTop === null ? '' : '<span class="spAyrLink" title="Hangi müşteriye ne kadar ayrıldığını göster" data-k="' + esc(g.kod) + '" onclick="spAyrDetayAc(this.dataset.k)">' + spSayi(ayrTop) + '</span>') + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
             '</td><td class="spNot">' + esc(x.not) + '</td><td class="s">' + btn + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
     });
@@ -7672,6 +7673,27 @@
   }
 </script>
 <script>
+  /* ===== Siparişler: "Toplam ayrılan"a tıklayınca müşteri bazında ayrılanlar ===== */
+  function spAyrDetayAc(kod) {
+    var d = (window.spAyrDetay || {})[kod]; if (!d) return;
+    var l = d.l.filter(function (x) { return Number(x.ayrilan) > 0; }), top = 0, bek = 0;
+    l.forEach(function (x) { top += Number(x.ayrilan) || 0; });
+    d.l.forEach(function (x) { bek += Math.max(0, (x.adet || 0) - (x.sevk || 0)); });
+    var fark = d.stok - top;
+    el('okBaslik').textContent = d.kod + ' · ayrılan ' + spSayi(top) + ' adet';
+    el('okAlt').textContent = (d.ad || '') + ' · ' + l.length + ' müşteri';
+    el('okIc').innerHTML =
+      '<div class="spAyrOzet"><div><small>Stok</small><b>' + spSayi(d.stok) + '</b></div><div><small>Toplam ayrılan</small><b>' + spSayi(top) + '</b></div>' +
+      '<div class="' + (fark < 0 ? 'eksi' : 'arti') + '"><small>' + (fark < 0 ? 'Stoktan fazla' : 'Ayrılmamış stok') + '</small><b>' + spSayi(Math.abs(fark)) + '</b></div>' +
+      '<div><small>Bekleyen sipariş</small><b>' + spSayi(bek) + '</b></div></div>' +
+      (l.length ? l.map(function (x) {
+        var kal = Math.max(0, (x.adet || 0) - (x.sevk || 0));
+        return '<div class="fmSatir"><span><b>' + esc(x.musteri) + '</b><small>' + spTarihYaz(x.tarih) + ' · sipariş ' + spSayi(x.adet) + (x.sevk ? ' · sevk ' + spSayi(x.sevk) : '') + ' · bekleyen ' + spSayi(kal) + (x.not ? ' · ' + esc(x.not) : '') + '</small></span><b class="adet">' + spSayi(x.ayrilan) + '</b></div>';
+      }).join('') : '<div class="bos">Bu ürün için ayrılan yok.</div>');
+    el('okModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+  }
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -8255,9 +8277,14 @@
   .asUst > div > small { margin-top: 5px; }
   .spAyrTop { color: #1f3f8f; font-weight: 700; } .spAyrTop.asim { color: #b3261e; }
   @media (max-width: 640px) { table.mKart td.spAyrTop.bos { display: none !important; } }
+  .spAyrLink { cursor: pointer; border-bottom: 1px dashed currentColor; }
+  .spAyrOzet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .spAyrOzet div { background: #f4f6fa; border-radius: 8px; padding: 7px 8px; } .spAyrOzet small { display: block; font-size: 11px; color: #5b6475; }
+  .spAyrOzet b { font-size: 17px; } .spAyrOzet .eksi b { color: #b3261e; } .spAyrOzet .arti b { color: #1b6e35; }
+  @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
-  var UYG_SURUM = '20261214114814';
+  var UYG_SURUM = '20261214120157';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
