@@ -4244,6 +4244,30 @@
   // "+ Yeni sipariş" → toplu form; mevcut satırı düzenleme eski formda kalır
   var spFormAcSt = spFormAc;
   spFormAc = function (no) { if (!no) { stTopluAc(); return; } stKapat(); return spFormAcSt.apply(this, arguments); };
+  // Mevcut müşteri siparişine ürün ekleme: toplu formu o müşteri / ülke / tarihle dolu açar
+  var stTopluAcIlk = stTopluAc;
+  stTopluAc = function (mus, tarih) {
+    stTopluAcIlk();
+    var m = (mus || el('spFirmaF').value || '').trim();
+    if (!m) return;
+    el('stMusteri').value = m;
+    if (tarih && /^\d{4}-/.test(tarih)) el('stTarih').value = tarih;
+    if (spMod === 'ihracat') {
+      var u = (ulkeBilgi && ulkeBilgi.musteriUlke && ulkeBilgi.musteriUlke[m.toLocaleUpperCase('tr')]) || ihSec || '';
+      el('stUlke').innerHTML = ihUlkeSecenek(u, '— Ülke Seçin —'); el('stUlke').value = u;
+    }
+    el('stUrun').focus();
+  };
+  function spUrunEkleAc(no) {
+    var x = spVeri && spVeri.satirlar.filter(function (y) { return y.no === no; })[0];
+    if (x) stTopluAc(x.musteri, x.tarih);
+  }
+  var spFormAcUE = spFormAc;
+  spFormAc = function (no) {
+    var r = spFormAcUE.apply(this, arguments);
+    if (no && yetkiVar('siparis_duzenle')) el('spFormIslem').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:auto;background:#1f7a3a" onclick="spUrunEkleAc(\'' + esc(no) + '\')">+ Bu müşteriye ürün ekle</button>');
+    return r;
+  };
   var spModAyarlaSt = spModAyarla;
   spModAyarla = function (m) { if (spMod !== m) stKapat(); return spModAyarlaSt.apply(this, arguments); };
   var spOtomatikSt = spOtomatik;
@@ -8287,7 +8311,7 @@
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
-  var UYG_SURUM = '20261214162737';
+  var UYG_SURUM = '20261214180055';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
