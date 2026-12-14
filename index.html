@@ -3390,12 +3390,14 @@
       html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
         cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
-        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
-        satirlar.map(function (x) {
+        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Üstten bu satıra kadar ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
+        (function () { window._spAyrTop = 0; return ''; })() + satirlar.map(function (x) {
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
+          if (acik) window._spAyrTop += Number(x.ayrilan) || 0;
+          var ayrTop = acik ? window._spAyrTop : null;
           var btn = !duz ? '' : (acik ? '<button class="spDuz" onclick="spFormAc(\'' + esc(x.no) + '\')">Düzenle</button>' : '<button class="spDuz" onclick="spDurumDegis(\'' + esc(x.no) + '\',\'ac\')">Aç</button>');
           return '<tr class="' + (acik ? '' : 'kapali') + '"' + '' + '><td class="sira">' + (acik ? sira[x.no] + '.' : '') + '</td><td><b>' + '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>' + '</b>' + (x.ulke ? ' <small class="ihUlkeEt">' + esc(x.ulke) + '</small>' : '') + (acik ? '' : ' <small>(' + esc(x.durum.toLocaleLowerCase('tr')) + ')</small>') + '</td><td>' + spTarihYaz(x.tarih) +
-            '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
+            '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s spAyrTop' + (ayrTop !== null && ayrTop > g.stok ? ' asim' : '') + '">' + (ayrTop === null ? '—' : spSayi(ayrTop)) + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
             '</td><td class="spNot">' + esc(x.not) + '</td><td class="s">' + btn + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
     });
@@ -8251,9 +8253,10 @@
   .asLogo img { height: 22px; display: block; }
   .asLogo span { font-size: 11px; font-weight: 800; color: #1f3f8f; letter-spacing: .5px; border-left: 1px solid #d5dbe6; padding-left: 8px; line-height: 1.2; }
   .asUst > div > small { margin-top: 5px; }
+  .spAyrTop { color: #1f3f8f; font-weight: 700; } .spAyrTop.asim { color: #b3261e; }
 </style>
 <script>
-  var UYG_SURUM = '20261214102323';
+  var UYG_SURUM = '20261214113402';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
