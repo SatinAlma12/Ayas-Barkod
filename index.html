@@ -4289,6 +4289,9 @@
     var st = (panelVeri && panelVeri.stok) || {}, yerler = st.yerler || [], top = {}, urun = {};
     (st.satirlar || []).forEach(function (x) { (x.yer || []).forEach(function (a, i) { a = Number(a) || 0; if (!a) return; var y = yerler[i]; if (!standMi(x.kod)) top[y] = (top[y] || 0) + a; (urun[y] = urun[y] || []).push({ kod: x.kod, ad: x.ad, adet: a }); }); });
     var ana = ['DAĞITILMAMIŞ'].concat(yerler.filter(function (y) { return ['DAĞITILMAMIŞ', 'TESLİM BEKLİYOR', 'PALETTE', 'İADE', 'ARIZALI', 'AYRILMIŞ', 'SERVİS DEPO', 'HURDA'].indexOf(y) < 0; }));
+    var SIRA = ['E-TİCARET', 'BAYİ', 'İHRACAT', 'AL-SAT', 'ÖZEL İMALAT', 'SHOWROOM'];   // istenen sıra; listede olmayanlar (servis dağıtılmamış, sayım depo) sonra
+    var sr = function (y) { var i = SIRA.indexOf(y); return i >= 0 ? i : y === 'DAĞITILMAMIŞ' ? 99 : 50; };
+    ana = ana.map(function (y, i) { return { y: y, i: i }; }).sort(function (a2, b2) { return sr(a2.y) - sr(b2.y) || a2.i - b2.i; }).map(function (x) { return x.y; });
     var g = ana.map(function (y) { return { ad: y, yerler: [y], adet: top[y] || 0 }; });
     g.push({ ad: 'AYRILMIŞ', yerler: ['AYRILMIŞ'], adet: top['AYRILMIŞ'] || 0, ikincil: true, not: 'müşteriye ayrılan' });   // ARIZALI / İADE müşteri malı: Arıza / İade kartında
     g.push({ ad: 'TESLİM BEKLİYOR', yerler: ['TESLİM BEKLİYOR'], adet: top['TESLİM BEKLİYOR'] || 0, ikincil: true, not: 'depoya henüz alınmadı' });
@@ -8250,7 +8253,7 @@
   .asUst > div > small { margin-top: 5px; }
 </style>
 <script>
-  var UYG_SURUM = '20261211170811';
+  var UYG_SURUM = '20261214102323';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
