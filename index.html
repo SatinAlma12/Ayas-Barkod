@@ -4246,14 +4246,14 @@
   spFormAc = function (no) { if (!no) { stTopluAc(); return; } stKapat(); return spFormAcSt.apply(this, arguments); };
   // Mevcut müşteri siparişine ürün ekleme: toplu formu o müşteri / ülke / tarihle dolu açar
   var stTopluAcIlk = stTopluAc;
-  stTopluAc = function (mus, tarih) {
+  stTopluAc = function (mus, tarih, ulke) {
     stTopluAcIlk();
     var m = (mus || el('spFirmaF').value || '').trim();
     if (!m) return;
     el('stMusteri').value = m;
     if (tarih && /^\d{4}-/.test(tarih)) el('stTarih').value = tarih;
     if (spMod === 'ihracat') {
-      var u = (ulkeBilgi && ulkeBilgi.musteriUlke && ulkeBilgi.musteriUlke[m.toLocaleUpperCase('tr')]) || ihSec || '';
+      var u = ulke || (ulkeBilgi && ulkeBilgi.musteriUlke && ulkeBilgi.musteriUlke[m.toLocaleUpperCase('tr')]) || ihSec || '';
       el('stUlke').innerHTML = ihUlkeSecenek(u, '— Ülke Seçin —'); el('stUlke').value = u;
     }
     el('stUrun').focus();
@@ -6139,7 +6139,8 @@
       return '<div class="ihKart' + (sec ? ' secili' : '') + '" onclick="ihKartSec(\'' + esc(k.ulke) + '\',\'' + esc(k.musteri).replace(/'/g, '') + '\')" title="Bu müşterinin siparişlerini göster"><b><span class="mkLink" data-m="' + esc(k.musteri) + '" title="Müşteri kartı">' + esc(k.musteri) + '</span><span class="ihAyrac">/</span><span class="ihUlke">' + esc(k.ulke) + '</span></b><small>' +
         'Açık Sipariş: ' + k.acik + ' satır<br>Bekleyen: ' + spSayi(k.bekleyen) + ' ADET · Ayrılan: ' + spSayi(k.ayrilan) + ' ADET<br>' +
         'Hazır Palet: ' + k.palet + (k.palet ? ' (' + spSayi(k.paletAdet) + ' ADET)' : '') + '<br>Bu Ay Sevk: ' + spSayi(sevkM[k.musteri.toLocaleUpperCase('tr')] || 0) + ' ADET</small>' +
-        (k.bekleyen ? '<div class="sfBtnlar"><button class="sfBtn" data-u="' + esc(k.ulke) + '" data-m="' + esc(k.musteri) + '" onclick="event.stopPropagation();sfFormAc(this.dataset.u, this.dataset.m)">📄 Sipariş formu</button></div>' : '') + '</div>';
+        ((k.bekleyen || duz) ? '<div class="sfBtnlar">' + (k.bekleyen ? '<button class="sfBtn" data-u="' + esc(k.ulke) + '" data-m="' + esc(k.musteri) + '" onclick="event.stopPropagation();sfFormAc(this.dataset.u, this.dataset.m)">📄 Sipariş formu</button>' : '') +
+          (duz ? '<button class="sfBtn sfEkle" data-u="' + esc(k.ulke) + '" data-m="' + esc(k.musteri) + '" onclick="event.stopPropagation();stTopluAc(this.dataset.m, \'\', this.dataset.u)">＋ Ürün ekle</button>' : '') + '</div>' : '') + '</div>';
     });
     // açık siparişi olmayan ülkeler (yeni eklenmiş vb.) yine görünsün
     ul.filter(function (u) { return !ulkeVar[u] && (!ihSec || ihSec === u); }).forEach(function (u) {
@@ -8250,6 +8251,8 @@
   .sfBtnlar { margin-top: 8px; }
   .sfBtn { border: 1px solid #c9d3e6; background: #f4f7fc; color: #1f3f8f; border-radius: 8px; padding: 5px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; width: 100%; }
   .sfBtn:hover { background: #e6edf9; }
+  .sfBtn.sfEkle { margin-top: 6px; background: #e8f5ec; border-color: #b7dcc3; color: #1f7a3a; }
+  .sfBtn.sfEkle:hover { background: #d6eedd; }
   #sfModal { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 9000; display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; }
   #sfModal .sfKutu { position: relative; background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 560px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   #sfModal h3 { margin: 0 34px 6px 0; font-size: 17px; }
@@ -8311,7 +8314,7 @@
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
-  var UYG_SURUM = '20261214180055';
+  var UYG_SURUM = '20261214180547';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
