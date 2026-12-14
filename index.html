@@ -3397,8 +3397,8 @@
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
           // Toplam ayrılan: ürünün açık siparişlerindeki ayrılanların toplamı, yalnız ilk satırda bir kez
           // Toplam ayrılan: ürünün açık siparişlerindeki ayrılanların toplamı — Stok gibi her satırda aynı sayı
-          var ayrTop = satirlar.reduce(function (t, y) { return t + (y.durum === 'AÇIK' ? Number(y.ayrilan) || 0 : 0); }, 0);
-          if (sx === 0) { window.spAyrDetay = window.spAyrDetay || {}; window.spAyrDetay[g.kod] = { kod: g.kod, ad: g.ad, stok: g.stok, l: satirlar.filter(function (y) { return y.durum === 'AÇIK'; }) }; }
+          var ayrTop = g.satirlar.reduce(function (t, y) { return t + (y.durum === 'AÇIK' ? Number(y.ayrilan) || 0 : 0); }, 0);  // ürün bazlı: filtreden bağımsız tüm siparişler
+          if (sx === 0) { window.spAyrDetay = window.spAyrDetay || {}; window.spAyrDetay[g.kod] = { kod: g.kod, ad: g.ad, stok: g.stok, l: g.satirlar.filter(function (y) { return y.durum === 'AÇIK'; }) }; }
           var btn = !duz ? '' : (acik ? '<button class="spDuz" onclick="spFormAc(\'' + esc(x.no) + '\')">Düzenle</button>' : '<button class="spDuz" onclick="spDurumDegis(\'' + esc(x.no) + '\',\'ac\')">Aç</button>');
           return '<tr class="' + (acik ? '' : 'kapali') + '"' + '' + '><td class="sira">' + (acik ? sira[x.no] + '.' : '') + '</td><td><b>' + '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>' + '</b>' + (x.ulke ? ' <small class="ihUlkeEt">' + esc(x.ulke) + '</small>' : '') + (acik ? '' : ' <small>(' + esc(x.durum.toLocaleLowerCase('tr')) + ')</small>') + '</td><td>' + spTarihYaz(x.tarih) +
             '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s spAyrTop' + (ayrTop === null ? ' bos' : ayrTop > g.stok ? ' asim' : '') + '">' + (ayrTop === null ? '' : '<span class="spAyrLink" title="Hangi müşteriye ne kadar ayrıldığını göster" data-k="' + esc(g.kod) + '" onclick="spAyrDetayAc(this.dataset.k)">' + spSayi(ayrTop) + '</span>') + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
@@ -8287,7 +8287,7 @@
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
-  var UYG_SURUM = '20261214145805';
+  var UYG_SURUM = '20261214162737';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
