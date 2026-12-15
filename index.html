@@ -5458,13 +5458,21 @@
     once.then(function () { return satResimAl(sat.satirlar.map(function (x) { return x.kod; })); }).then(function () { satYazdirIc(w); })
       .catch(function (e) { w.close(); });
   }
+  // Kalem iskontosu + genel iskonto satırda birlikte: "%55 + %5" ve altında toplam etkisi
+  function satIskMetin(i, g) {
+    i = Number(i) || 0; g = Number(g) || 0;
+    if (!i && !g) return '—';
+    if (!g || !i) return '%' + (i || g);
+    var e = Math.round((1 - (1 - i / 100) * (1 - g / 100)) * 10000) / 100;
+    return '%' + i + ' + %' + g + '<br><span class="ad">(%' + String(e).replace('.', ',') + ')</span>';
+  }
   function satYazdirIc(w) {
     var a = (sat.veri && sat.veri.ayar) || {}, m = satMusteriAl(), p = el('satPara').value, t = satHesap(), x = function (v) { return esc(v == null ? '' : v); };
     var tarih = new Date(), pr = sat.liste && sat.liste.filter(function (y) { return y.no === sat.no; })[0]; if (pr) tarih = new Date(pr.tarih);
     var gun = Number(a.gecerlilik) || 0, gecer = gun ? new Date(tarih.getTime() + gun * 864e5).toLocaleDateString('tr-TR') : '';
     var satir = sat.satirlar.map(function (y) {
       var img = sat.resim[(satUrun(y.kod) || {}).resim];
-      return '<tr><td class="im">' + (img ? '<img src="' + img + '">' : '') + '</td><td><b>' + x(y.kod) + '</b><br><span class="ad">' + x(y.ad) + (y.aciklama ? '<br>' + x(y.aciklama) : '') + '</span></td><td class="r">' + y.adet + ' ' + x(y.birim || '') + '</td><td class="r">' + satPara(y.fiyat, p) + '</td><td class="r">' + (y.isk ? '%' + y.isk : '—') + '</td><td class="r">' + satPara(y.fiyat * (1 - y.isk / 100), p) + '</td><td class="r"><b>' + satPara(y.adet * y.fiyat * (1 - y.isk / 100), p) + '</b></td></tr>';
+      return '<tr><td class="im">' + (img ? '<img src="' + img + '">' : '') + '</td><td><b>' + x(y.kod) + '</b><br><span class="ad">' + x(y.ad) + (y.aciklama ? '<br>' + x(y.aciklama) : '') + '</span></td><td class="r">' + y.adet + ' ' + x(y.birim || '') + '</td><td class="r">' + satPara(y.fiyat, p) + '</td><td class="r">' + satIskMetin(y.isk, t.g) + '</td><td class="r">' + satPara(y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</td><td class="r"><b>' + satPara(y.adet * y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</b></td></tr>';
     }).join('');
     var oranlar = Object.keys(t.oran).filter(function (o) { return t.oran[o] > 0; });
     var top = '<div><span>Liste toplamı</span><span>' + satPara(t.liste, p) + '</span></div>' + (t.liste - t.net > 0.004 ? '<div><span>Ürün iskontoları</span><span>− ' + satPara(t.liste - t.net, p) + '</span></div>' : '') +
@@ -8316,7 +8324,7 @@
   .spAyrRap, .spAyrRap b { color: #8a5a00; }
 </style>
 <script>
-  var UYG_SURUM = '20261215121421';
+  var UYG_SURUM = '20261215143225';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
