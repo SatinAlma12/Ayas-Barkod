@@ -2521,8 +2521,8 @@
       (k.aciklama ? '<div class="alt" style="font-size:12px;color:#5b6475">Açıklama: ' + esc(k.aciklama) + '</div>' : '') +
       (k.kaynakFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">↩ <b>' + esc(k.kaynakFormNo) + '</b> iade kaydından çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.kaynakFormNo) + '\')">iade kaydını aç</span></div>' : '') +
       (k.arizaFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">→ <b>' + esc(k.arizaFormNo) + '</b> arıza kaydına çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.arizaFormNo) + '\')">arıza kaydını aç</span></div>' : '') +
-      '<div class="bolumBaslik">Ürünler</div>' + k.urunler.map(function (u) {
-        return '<div class="svUrun"><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (u.seri ? ' · SN ' + esc(u.seri) : '') + '<div style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div><div class="musteri">' + (k.tur === 'ARIZA' ? 'Sorun' : k.tur === 'TÜR SEÇİLECEK' ? 'Sorun / sebep' : 'Sebep') + ': ' + esc(u.sorun) + '</div></div>';
+      '<div class="bolumBaslik">Ürünler</div>' + k.urunler.map(function (u, ui) {
+        return '<div class="svUrun"><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (k.durum !== 'KAPANDI' && (yetkiVar('sv_kabul') || yetkiVar('sv_depo') || yetkiVar('duzelt')) ? ' <span class="fislink svKodDuz" onclick="svKodDuzelt(' + ui + ')">✏ kodu düzelt</span>' : '') + (u.seri ? ' · SN ' + esc(u.seri) : '') + '<div style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div><div class="musteri">' + (k.tur === 'ARIZA' ? 'Sorun' : k.tur === 'TÜR SEÇİLECEK' ? 'Sorun / sebep' : 'Sebep') + ': ' + esc(u.sorun) + '</div></div>';
       }).join('') +
       (k.kalemler && k.kalemler.length ? '<div class="bolumBaslik">Onarım</div><div style="font-size:13px">' + esc(k.garanti) + (k.onay ? ' · Müşteri onayı: ' + esc(k.onay) : '') + '</div>' + svTeklifTablo(k) : '') +
       (k.garanti && !(k.kalemler && k.kalemler.length) ? '<div class="bolumBaslik">Onarım</div><div style="font-size:13px">' + esc(k.garanti) + (k.teshis ? ' · ' + esc(k.teshis) : '') + (k.parca && k.parca !== k.teshis ? ' · Parça: ' + esc(k.parca) : '') + (k.parcaAdet ? ' × ' + esc(k.parcaAdet) : '') + (k.ucret ? ' · Ücret: ' + esc(k.ucret) : '') + (k.onay ? ' · Müşteri onayı: ' + esc(k.onay) : '') + '</div>' : '') +
@@ -2696,6 +2696,20 @@
     }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'KAYDEDİLEMEDİ: ' + e.message; });
   }
   /* ---- Servis kaydı silme ---- */
+  function svKodDuzelt(i) {
+    var k = svAktif, u = k && k.urunler[i]; if (!u) return;
+    var y = prompt(k.formNo + '\n' + u.adet + '× ' + u.kod + ' — ' + u.ad + '\n\nDoğru stok kodunu ya da barkodu yazın:\n(Bu kayda ait stok hareketleri de yeni koda çevrilir.)', '');
+    if (y == null) return; y = y.trim(); if (!y) return;
+    var b = bul(y);
+    if (!b) { alert('Ürün bulunamadı: ' + y + '\nStok kodunu ya da barkodu kontrol edin.'); return; }
+    if (!confirm(u.kod + '  →  ' + b.kod + '\n' + (b.ad || '') + '\n\nDüzeltilsin mi?')) return;
+    api('POST', { pin: durum.pin, islem: 'servisUrunDuzelt', formNo: k.formNo, sira: i, yeni: b.kod }).then(function (j) {
+      if (j.sonuc.stok) stok = j.sonuc.stok;
+      svKayitlar = svKayitlar.map(function (x) { return x.formNo === k.formNo ? j.sonuc.kayit : x; });
+      svDetayAc(k.formNo, 'Ürün kodu düzeltildi: ' + u.kod + ' → ' + j.sonuc.kayit.urunler[i].kod + (j.sonuc.degisen ? ' · ' + j.sonuc.degisen + ' stok hareketi güncellendi' : ''));
+      if (typeof svListeCiz === 'function') svListeCiz();
+    }).catch(function (e) { alert('Düzeltilemedi: ' + e.message); });
+  }
   function svSil(formNo) {
     var k = svKayitlar.filter(function (x) { return x.formNo === formNo; })[0]; if (!k) return;
     var n = (k.fisler || []).length;
@@ -8322,9 +8336,10 @@
   .spAyrOzet b { font-size: 17px; } .spAyrOzet .eksi b { color: #b3261e; } .spAyrOzet .arti b { color: #1b6e35; }
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .spAyrRap, .spAyrRap b { color: #8a5a00; }
+  .svKodDuz { font-size: 12px; font-weight: 400; margin-left: 6px; }
 </style>
 <script>
-  var UYG_SURUM = '20261215143225';
+  var UYG_SURUM = '20261215164818';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
