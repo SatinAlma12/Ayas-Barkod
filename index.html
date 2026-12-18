@@ -5843,7 +5843,7 @@
     var d = document.createElement('div'); d.id = 'dzPerde';
     d.onclick = function (e) { if (e.target === d) dzKapat(); };
     d.innerHTML = '<div id="dzKutu"><h3>Hareketi düzelt</h3><div class="dzAlt">' + esc(s.fis) + ' · ' + esc(s.tur) + ' · <b>' + esc(s.kod) + '</b>' + (s.ad ? '<br>' + esc(s.ad) : '') + '<br>Şu an: ' + esc(s.kaynak) + ' → ' + esc(s.hedef) + ' · ' + s.adet + ' adet</div>' +
-      '<label>Ürün (yanlış ürün okutulduysa doğru stok kodunu / barkodu yazın)</label><input type="text" id="dzKod" autocomplete="off" data-kucuk value="' + esc(s.kod) + '"><div class="dzNot" id="dzKodBilgi"></div>' +
+      '<label>Ürün (yanlış ürün okutulduysa doğru stok kodunu / barkodu yazın)</label><input type="text" id="dzKod" autocomplete="off" data-kucuk value="' + esc(s.kod) + '"><div class="dzNot" id="dzKodBilgi"></div><div id="dzZincir"></div>' +
       '<label>Adet</label><input type="number" id="dzAdet" min="1" step="1" inputmode="numeric" value="' + s.adet + '">' +
       (kaynakVar ? '<label>Kaynak depo (çıktığı yer)</label>' + sec('dzKaynak', s.kaynak) : '') +
       (hedefVar ? '<label>Hedef depo (girdiği yer)</label>' + sec('dzHedef', s.hedef) : '') +
@@ -5865,7 +5865,7 @@
       if (s.tur === 'TRANSFER' && k === h) return hata('Kaynak ve hedef aynı olamaz.');
       if (!sebep) { el('dzSebep').focus(); return hata('Düzeltme sebebini yazın.'); }
       var istek = { islem: 'duzelt', pin: durum.pin, fis: s.fis, kod: s.kod, adet: adet, sebep: sebep, duzelten: (durum.okutan || '').trim() };
-      if (yeniKod) istek.yeniKod = yeniKod;
+      if (yeniKod) { istek.yeniKod = yeniKod; istek.zincir = Array.prototype.map.call(document.querySelectorAll('#dzZincir input:checked'), function (c) { return c.value; }); }
       if (k !== s.kaynak) istek.kaynak = k;
       if (h !== s.hedef) istek.hedef = h;
       el('dzKaydet').disabled = true; m.className = 'mesaj bilgi'; m.textContent = 'Kaydediliyor…';
@@ -5874,7 +5874,18 @@
         setTimeout(function () { if (el('raporBilgi')) el('raporBilgi').textContent = 'Düzeltildi ✓ ' + s.fis + ' · ' + j.sonuc.degisim + (j.sonuc.depoDegisti && j.sonuc.satir > 1 ? ' (' + j.sonuc.satir + ' satır)' : ''); }, 900);
       }).catch(function (e) { el('dzKaydet').disabled = false; hata('Düzeltilemedi: ' + e.message); });
     };
-    el('dzKod').oninput = function () { var v = this.value.trim(), u = v && v !== s.kod ? bul(v) : null; el('dzKodBilgi').textContent = !v || v === s.kod ? '' : u ? '→ ' + u.kod + ' · ' + (u.ad || '') : 'Ürün bulunamadı'; };
+    // Bu hareketten SONRA aynı (yanlış) kodla yapılan taşımalar: zincir halinde olanlar işaretli gelir
+    var fisNo = function (f) { var m = String(f).match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; };
+    var sonraki = ((raporVeri[raporTuru] || {}).satirlar || []).filter(function (x) { return x.kod === s.kod && x.fis !== s.fis && fisNo(x.fis) > fisNo(s.fis) && ['TRANSFER', 'ÇIKIŞ', 'GİRİŞ'].indexOf(x.tur) >= 0; })
+      .sort(function (a, b) { return fisNo(a.fis) - fisNo(b.fis); });
+    var yerler = {}; if (s.tur !== 'ÇIKIŞ') yerler[s.hedef] = 1;
+    sonraki.forEach(function (x) { x._z = x.tur !== 'GİRİŞ' && !!yerler[x.kaynak]; if (x._z && x.tur === 'TRANSFER') yerler[x.hedef] = 1; });
+    el('dzKod').oninput = function () {
+      var v = this.value.trim(), u = v && v !== s.kod ? bul(v) : null;
+      el('dzKodBilgi').textContent = !v || v === s.kod ? '' : u ? '→ ' + u.kod + ' · ' + (u.ad || '') : 'Ürün bulunamadı';
+      el('dzZincir').innerHTML = u && u.kod !== s.kod && sonraki.length ? '<div class="dzNot">Bu hareketten sonra aynı kodla yapılan hareketler. İşaretlileri de <b>' + esc(u.kod) + '</b> yap:' +
+        sonraki.map(function (x) { return '<label style="display:block;font-weight:400;margin:4px 0;text-transform:none"><input type="checkbox" value="' + esc(x.fis) + '"' + (x._z ? ' checked' : '') + ' style="width:auto;margin-right:6px">' + esc(x.fis) + ' · ' + esc(x.tur) + ' · ' + esc(x.kaynak) + ' → ' + esc(x.hedef) + ' · ' + x.adet + ' adet</label>'; }).join('') + '</div>' : '';
+    };
     setTimeout(function () { el('dzAdet').focus(); }, 50);
   };
 </script>
@@ -8345,7 +8356,7 @@
   .svKodDuz { font-size: 12px; font-weight: 400; margin-left: 6px; }
 </style>
 <script>
-  var UYG_SURUM = '20261218150815';
+  var UYG_SURUM = '20261218151621';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
