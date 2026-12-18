@@ -3422,7 +3422,7 @@
     });
     var filtreli = ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].some(function (i) { return el(i).value; }) || sorun;
     el('spOzet').innerHTML = (filtreli ? '<b>Filtre: ' + spSayi(gosterilen) + ' satır gösteriliyor</b> · ' : '') + (el('spDurumSec').value === 'kapali' ? spSayi(spVeri.satirlar.length) + ' kapalı sipariş (tamamlanan / iptal) · ' : el('spDurumSec').value === 'tumu' ? spSayi(spVeri.satirlar.length) + ' sipariş (' + spSayi(acikSay) + ' açık, ' + spSayi(spVeri.satirlar.length - acikSay) + ' kapalı) · ' : spSayi(acikSay) + ' açık sipariş · ') + spSayi(gruplar.length) + ' ürün' + (sorunlu ? ' · <b style="color:#a8221a">' + sorunlu + ' üründe ayrılan stoktan fazla</b>' : '') +
-      ' · ' + (spMod === 'ihracat' ? 'Stok = İHRACAT deposu (hazır paletteki hariç)' : 'Stok = BAYİ deposu (hazır paletteki hariç)');
+      ' · ' + (spMod === 'ihracat' ? 'Stok = İHRACAT deposu (hazır paletteki hariç)' : 'Stok = BAYİ + AL-SAT depoları (hazır paletteki hariç)');
     el('spListe').innerHTML = html.join('') || '<div class="bos">' + (spVeri.satirlar.length ? 'Filtreye uyan sipariş yok.' : 'Henüz sipariş yok. "+ Yeni sipariş" ile ekleyin.') + '</div>';
   }
   function spUrunBul(t) {
@@ -8339,7 +8339,7 @@
   .svKodDuz { font-size: 12px; font-weight: 400; margin-left: 6px; }
 </style>
 <script>
-  var UYG_SURUM = '20261215164818';
+  var UYG_SURUM = '20261218083312';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
