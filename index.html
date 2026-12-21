@@ -998,7 +998,7 @@
       <div class="stAlt"><span id="stToplam"></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto" id="stKaydetBtn" onclick="stKaydet()">Kaydet</button><button class="btn ikincil" style="width:auto" onclick="stKapat()">Vazgeç</button></span></div>
       <div id="stMesaj" class="mesaj"></div>
     </div>
-    <div id="ihBolge" class="gizli"><div style="margin-bottom:8px"><span id="ihDepo"></span></div><div id="ihCipler" class="ihCipler"></div><div id="ihKartlar" class="ihKartlar"></div></div>
+    <div id="ihBolge" class="gizli"><span id="ihDepo"></span><div id="ihCipler" class="ihCipler"></div><div id="ihKartlar" class="ihKartlar"></div></div>
     <div class="spFiltre"><input type="text" id="spAra" placeholder="Ara: ürün, kod, müşteri, not…" oninput="spCiz()" autocomplete="off"><select id="spDurumSec" onchange="spYukle()"><option value="acik">Açık Siparişler</option><option value="kapali">Kapalı Siparişler</option><option value="tumu">Tüm Siparişler</option></select></div>
     <div class="spFiltre2">
       <div><label>Ürün</label><select id="spUrunF" onchange="spCiz()"><option value="">Tüm ürünler</option></select></div>
@@ -3341,6 +3341,7 @@
   function spYetki() { return yetkiVar('siparis_gor') || yetkiVar('siparis_duzenle'); }
   // İhracat üst stok kutusu: İHRACAT · AL-SAT · Toplam
   function ihDepoYaz(v) {
+    el('ihDepo').innerHTML = ''; return;   // stok etiketleri kaldırıldı; sipariş dağılımı mavi toplam kutusunda
     var d = v.depoStok || 0, a = v.alsatStok || 0;
     el('ihDepo').innerHTML = '<span class="ihStCip">' + esc(v.depo || 'İHRACAT') + ' <b>' + spSayi(d) + '</b></span><span class="ihStCip als">AL-SAT <b>' + spSayi(a) + '</b></span><span class="ihStCip top">Toplam <b>' + spSayi(d + a) + '</b> adet</span>';
   }
@@ -4938,7 +4939,8 @@
     var kutu = el('spToplam'); if (!kutu) return;
     if (!spVeri || !spVeri.satirlar.length) { kutu.innerHTML = ''; return; }
     var sorun = el('spSorun').checked, kapaliMod = el('spDurumSec').value === 'kapali';
-    var t = { satir: 0, acik: 0, adet: 0, kalan: 0, ayrilan: 0, sevk: 0, stok: 0, eksik: 0, urun: 0, eksikUrun: 0 }, mus = {}, ulk = {};
+    var t = { satir: 0, acik: 0, adet: 0, kalan: 0, ayrilan: 0, sevk: 0, stok: 0, eksik: 0, urun: 0, eksikUrun: 0, alsatK: 0, alsatA: 0 }, mus = {}, ulk = {};
+    var alsatSet = {}; (spMod === 'ihracat' && spVeri.alsatKodlar || []).forEach(function (k) { alsatSet[k] = 1; });
     spGruplar().forEach(function (g) {
       if (sorun && !(g.serbest < 0)) return;
       var l = g.satirlar.filter(function (x) { return spUyar(g, x); });
@@ -4946,7 +4948,8 @@
       t.urun++; t.stok += g.stok; if (!kapaliMod && g.eksik > 0) { t.eksik += g.eksik; t.eksikUrun++; }
       l.forEach(function (x) {
         t.satir++; mus[x.musteri] = 1; if (x.ulke) ulk[x.ulke] = 1; t.adet += x.adet; t.sevk += x.sevk;
-        if (x.durum === 'AÇIK') { t.acik++; t.kalan += Math.max(0, x.adet - x.sevk); t.ayrilan += x.ayrilan; }
+        if (alsatSet[x.kod]) t.alsatA += x.adet;
+        if (x.durum === 'AÇIK') { t.acik++; t.kalan += Math.max(0, x.adet - x.sevk); t.ayrilan += x.ayrilan; if (alsatSet[x.kod]) t.alsatK += Math.max(0, x.adet - x.sevk); }
       });
     });
     var filtreli = sorun || ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].some(function (i) { return el(i).value; });
@@ -4954,6 +4957,7 @@
     var tk = function (c, b, v, alt) { return '<div class="spTk ' + (c || '') + '"><span>' + b + '</span><b>' + v + '</b><small>' + alt + '</small></div>'; };
     if (!t.satir) { kutu.innerHTML = ''; return; }
     kutu.innerHTML = '<div class="spTopSatir"><span>' + (kapaliMod ? 'Toplam kapalı sipariş adedi' : 'Toplam sipariş adedi') + (filtreli ? ' <small>(filtreye göre)</small>' : '') + '</span><b>' + spSayi(kapaliMod ? t.adet : t.kalan) + ' adet</b>' +
+      (spMod === 'ihracat' ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">İHRACAT <b>' + spSayi(tp - a) + '</b><i>·</i>AL-SAT <b>' + spSayi(a) + '</b></span>'; })() : '') +
       '<em>' + spSayi(kapaliMod ? t.satir : t.acik) + ' sipariş · ' + (spMod === 'ihracat' && Object.keys(ulk).length ? spSayi(Object.keys(ulk).length) + ' ülke · ' : '') + spSayi(musSay) + ' müşteri · ' + spSayi(t.urun) + ' ürün</em></div>';
   }
   var spCizToplam_ = spCiz;
@@ -8370,9 +8374,12 @@
   .ihStCip b { font-weight: 800; }
   .ihStCip.als { background: #faeeda; color: #633806; }
   .ihStCip.top { background: #1e3a8a; color: #fff; }
+  .spTopSatir .spTopAyr { font-size: 18px; font-weight: 700; color: #dbe5fb; letter-spacing: .3px; }
+  .spTopSatir .spTopAyr b { font-size: 22px; font-weight: 800; color: #fff; margin-left: 4px; }
+  .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
 </style>
 <script>
-  var UYG_SURUM = '20261221171935';
+  var UYG_SURUM = '20261221172700';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
