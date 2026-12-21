@@ -998,7 +998,7 @@
       <div class="stAlt"><span id="stToplam"></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto" id="stKaydetBtn" onclick="stKaydet()">Kaydet</button><button class="btn ikincil" style="width:auto" onclick="stKapat()">Vazgeç</button></span></div>
       <div id="stMesaj" class="mesaj"></div>
     </div>
-    <div id="ihBolge" class="gizli"><div style="margin-bottom:8px"><span id="ihDepo" class="spCip"></span></div><div id="ihCipler" class="ihCipler"></div><div id="ihKartlar" class="ihKartlar"></div></div>
+    <div id="ihBolge" class="gizli"><div style="margin-bottom:8px"><span id="ihDepo"></span></div><div id="ihCipler" class="ihCipler"></div><div id="ihKartlar" class="ihKartlar"></div></div>
     <div class="spFiltre"><input type="text" id="spAra" placeholder="Ara: ürün, kod, müşteri, not…" oninput="spCiz()" autocomplete="off"><select id="spDurumSec" onchange="spYukle()"><option value="acik">Açık Siparişler</option><option value="kapali">Kapalı Siparişler</option><option value="tumu">Tüm Siparişler</option></select></div>
     <div class="spFiltre2">
       <div><label>Ürün</label><select id="spUrunF" onchange="spCiz()"><option value="">Tüm ürünler</option></select></div>
@@ -3339,6 +3339,11 @@
   window.addEventListener('focus', spOtomatik);
   document.addEventListener('visibilitychange', spOtomatik);
   function spYetki() { return yetkiVar('siparis_gor') || yetkiVar('siparis_duzenle'); }
+  // İhracat üst stok kutusu: İHRACAT · AL-SAT · Toplam
+  function ihDepoYaz(v) {
+    var d = v.depoStok || 0, a = v.alsatStok || 0;
+    el('ihDepo').innerHTML = '<span class="ihStCip">' + esc(v.depo || 'İHRACAT') + ' <b>' + spSayi(d) + '</b></span><span class="ihStCip als">AL-SAT <b>' + spSayi(a) + '</b></span><span class="ihStCip top">Toplam <b>' + spSayi(d + a) + '</b> adet</span>';
+  }
   function spSayi(n) { return Number(n || 0).toLocaleString('tr-TR'); }
   function spTarihYaz(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : (t || '—'); }
   function siparisAc() {
@@ -4104,7 +4109,7 @@
     var v = spVeri; if (!v || spMod !== 'ihracat') return;
     var ul = ihUlkeler(), duz = yetkiVar('siparis_duzenle');
     if (ihSec && ul.indexOf(ihSec) < 0) ihSec = '';
-    el('ihDepo').textContent = (v.depo || 'İHRACAT') + ' Depo Stoğu: ' + spSayi(v.depoStok || 0) + ' ADET';
+    ihDepoYaz(v);
     el('ihCipler').innerHTML = '<button class="ihCip' + (ihSec ? '' : ' secili') + '" onclick="ihUlkeSec(\'\')">Tüm Ülkeler</button>' +
       ul.map(function (u) { return '<button class="ihCip' + (ihSec === u ? ' secili' : '') + '" onclick="ihUlkeSec(\'' + esc(u) + '\')">' + esc(u) + '</button>'; }).join('') +
       (duz ? '<button class="ihCip ekle" onclick="ihUlkeEkle()">+ Ülke Ekle</button>' : '');
@@ -4739,7 +4744,9 @@
   function etDurumHtml(x) {
     if (x.durum === 'HAZIR') return '<span class="etDurum haz">✓ Hazır</span>';
     if (x.durum === 'KAPALI') return '<span class="etDurum kap">Kapalı</span>';
-    var st = (etVeri.stok || {})[x.kod] || 0;
+    var st = (etVeri.stok || {})[x.kod] || 0, sd = (etVeri.stokDetay || {})[x.kod];
+    if (sd && Math.max(sd.etic, sd.alsat) < x.adet) return '<span class="etDurum sar">Stok ' + (sd.alsat ? sd.etic + '+' + sd.alsat + ' AL-SAT' : sd.etic) + '/' + x.adet + '</span>';
+    if (sd && st >= x.adet && sd.etic < x.adet) return '<span class="etDurum bek">Bekliyor · AL-SAT</span>';
     return st < x.adet ? '<span class="etDurum sar">Stok ' + st + '/' + x.adet + '</span>' : '<span class="etDurum bek">Bekliyor</span>';
   }
   function etCiz() {
@@ -4780,8 +4787,12 @@
     el('etmAd').innerHTML = '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>'; el('etmAlt').textContent = etGunYaz(x.gun) + ' · ' + x.pazaryeri + (x.kargo ? ' · ' + x.kargo : '');
     el('etmKod').textContent = x.kod || x.sku; el('etmUrunAd').textContent = x.ad || '';
     el('etmSku').textContent = 'Excel SKU: ' + x.sku;
-    var st = (etVeri.stok || {})[x.kod] || 0, ok = x.durum === 'BEKLİYOR';
-    el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'E-TİCARET deposundan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : 'E-TİCARET stok: ' + st + (st < x.adet ? ' — siparişe yetmiyor (' + x.adet + ' gerekiyor). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' + etDigerMetin(x) : '') + ((x.esdeger || []).length ? ' · Eşdeğer çeşit de okutulabilir: ' + x.esdeger.join(', ') : '');
+    var st = (etVeri.stok || {})[x.kod] || 0, ok = x.durum === 'BEKLİYOR', sd = (etVeri.stokDetay || {})[x.kod];
+    // Önce E-TİCARET, yetmezse AL-SAT; sipariş tek depodan karşılanır
+    var dus = !sd ? (st >= x.adet ? 'E-TİCARET' : '') : sd.etic >= x.adet ? 'E-TİCARET' : sd.alsat >= x.adet ? 'AL-SAT' : '';
+    var stMetin = sd ? 'E-TİCARET ' + sd.etic + ' · AL-SAT ' + sd.alsat : 'E-TİCARET stok: ' + st;
+    if (!dus) st = Math.min(st, x.adet - 1);
+    el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'Stoktan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : stMetin + (dus ? ' → ' + dus + ' deposundan düşülecek' : ' — siparişe yetmiyor (' + x.adet + ' gerekiyor; tek depodan karşılanmalı). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' + etDigerMetin(x)) + ((x.esdeger || []).length ? ' · Eşdeğer çeşit de okutulabilir: ' + x.esdeger.join(', ') : '');
     el('etmStok').className = 'etStok' + (ok && st < x.adet ? ' az' : '');
     el('etmOkut').classList.toggle('gizli', !ok || !yetkiVar('okut_cikis') || st < x.adet);   // stok yetmiyorsa okutma açılmaz (önce transfer)
     etUyari(x.durum === 'KAPALI' ? 'Bu sipariş kapalı' + (x.not ? ' (' + esc(x.not) + ')' : '') + '. Kendi içinizde ayrıca çözülecek.' : '', 'k');
@@ -6159,7 +6170,7 @@
     var v = spVeri; if (!v || spMod !== 'ihracat') return;
     var ul = ihUlkeler(), duz = yetkiVar('siparis_duzenle'), firma = el('spFirmaF').value;
     if (ihSec && ul.indexOf(ihSec) < 0) ihSec = '';
-    el('ihDepo').textContent = (v.depo || 'İHRACAT') + ' Depo Stoğu: ' + spSayi(v.depoStok || 0) + ' ADET';
+    ihDepoYaz(v);
     el('ihCipler').innerHTML = '<button class="ihCip' + (ihSec ? '' : ' secili') + '" onclick="el(\'spFirmaF\').value=\'\';ihUlkeSec(\'\')">Tüm Ülkeler</button>' +
       ul.map(function (u) { return '<button class="ihCip' + (ihSec === u && !firma ? ' secili' : ihSec === u ? ' secili' : '') + '" onclick="el(\'spFirmaF\').value=\'\';ihUlkeSec(\'' + esc(u) + '\')">' + esc(u) + '</button>'; }).join('') +
       (duz ? '<button class="ihCip ekle" onclick="ihUlkeEkle()">+ Ülke Ekle</button>' : '');
@@ -6183,7 +6194,7 @@
           (duz ? '<button class="sfBtn sfEkle" data-u="' + esc(k.ulke) + '" data-m="' + esc(k.musteri) + '" onclick="event.stopPropagation();stTopluAc(this.dataset.m, \'\', this.dataset.u)">＋ Ürün ekle</button>' : '') + '</div>' : '') + '</div>';
     });
     // açık siparişi olmayan ülkeler (yeni eklenmiş vb.) yine görünsün
-    ul.filter(function (u) { return !ulkeVar[u] && (!ihSec || ihSec === u); }).forEach(function (u) {
+    ul.filter(function (u) { return !ulkeVar[u] && ihSec === u; }).forEach(function (u) {   // açık siparişi olmayan ülke yalnız seçilince görünür
       kartlar.push('<div class="ihKart bosUlke' + (ihSec === u ? ' secili' : '') + '" onclick="el(\'spFirmaF\').value=\'\';ihUlkeSec(\'' + esc(u) + '\')"><b><span class="ihUlke">' + esc(u) + '</span></b><small>Açık sipariş yok<br>Bu Ay Sevk: ' + spSayi((v.buAySevk || {})[u] || 0) + ' ADET</small></div>');
     });
     el('ihKartlar').innerHTML = kartlar.length ? kartlar.join('') : '<div class="bos" style="grid-column:1/-1">Henüz ülke yok.' + (duz ? ' "+ Ülke Ekle" ile ülke ekleyin; sonra "+ Yeni sipariş" ile ülkeyi seçerek sipariş girin.' : '') + '</div>';
@@ -8354,9 +8365,14 @@
   @media (max-width: 640px) { .spAyrOzet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .spAyrRap, .spAyrRap b { color: #8a5a00; }
   .svKodDuz { font-size: 12px; font-weight: 400; margin-left: 6px; }
+  #ihDepo { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .ihStCip { background: #e6f1fb; color: #0c447c; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; }
+  .ihStCip b { font-weight: 800; }
+  .ihStCip.als { background: #faeeda; color: #633806; }
+  .ihStCip.top { background: #1e3a8a; color: #fff; }
 </style>
 <script>
-  var UYG_SURUM = '20261221091936';
+  var UYG_SURUM = '20261221171935';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
