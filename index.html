@@ -1094,6 +1094,7 @@
       <div class="satYk">
         <div class="satYuk"><b>💰 Fiyat listesi</b><small>Sütunlar: Stok Kodu · Liste Fiyatı ($) · Web Fiyatı (₺) · (isteğe bağlı) KDV %. Başlıklar otomatik tanınır.</small><button class="btn" onclick="satExcelSec('fiyat')">⬆ Excel Yükle</button><span id="satOzFiyat" class="satOz"></span></div>
         <div class="satYuk"><b>📦 Ürün listesi</b><small>Sütunlar: Stok Kodu · Ürün Adı · Birim · Açıklama. Proformada bu adlar kullanılır.</small><button class="btn" onclick="satExcelSec('urun')">⬆ Excel Yükle</button><span id="satOzUrun" class="satOz"></span></div>
+        <div class="satYuk"><b>📋 Ürün özellikleri</b><small>Sütunlar: Ürün Kodu · Özellik (ör. ÜRÜN_ÖZELLİKLERİ.xlsx). Proformada ürün ile miktar arasında "Özellikler" sütununda çıkar.</small><button class="btn" onclick="satExcelSec('ozellik')">⬆ Excel Yükle</button><span id="satOzOzellik" class="satOz"></span></div>
         <div class="satYuk"><b>👥 Müşteri bilgileri</b><small>Sütunlar: Firma Ünvanı · Yetkili · Telefon · E-posta · Adres · İl · Vergi Dairesi · Vergi No.</small><button class="btn" onclick="satExcelSec('musteri')">⬆ Excel Yükle</button><span id="satOzMusteri" class="satOz"></span></div>
         <div class="satYuk"><b>🖼 Ürün resimleri</b><small>Dosya adı = stok kodu ya da seri kısaltması (örn. <b>BTA.png</b> tüm BTA'lara, <b>OBRA-200.png</b> OBRA-200'lere). Klasörü seçin; büyük resimler küçültülür.</small><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" onclick="el('satResimKlasor').click()">📁 Klasör Seç</button><button class="btn ikincil" onclick="el('satResimDosya').click()">Dosya Seç</button></div><span id="satOzResim" class="satOz"></span></div>
       </div>
@@ -2666,6 +2667,7 @@
     d.innerHTML = '<summary><div><b class="pBas"></b><small class="pAlt"></small>' + pSonHtml(p) + '</div><span class="rozetK"></span></summary>' +
       '<div class="ikili" style="margin-top:8px"><div><label>Ad Soyad</label><input type="text" class="pAd" autocomplete="off" oninput="pOzet(this.closest(\'.pKart\'))"></div>' +
       '<div><label>Kullanıcı adı</label><input type="text" class="pKadi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="örn. cetin" oninput="pOzet(this.closest(\'.pKart\'))"></div></div>' +
+      '<div><label>Telefon (proformada "Hazırlayan" altında görünür)</label><input type="tel" class="pTel" autocomplete="off" placeholder="örn. 0532 123 45 67"></div>' +
       '<div class="pGrup">Hazır şablon</div><div class="pSablon">' + Object.keys(SABLON_AD).map(function (k) { return '<button type="button" onclick="pSablon(this,\'' + k + '\')">' + SABLON_AD[k] + '</button>'; }).join('') + '</div>' +
       P_GRUP.map(function (g) {
         return '<div class="pGrup">' + g[0] + '</div><div class="pYetki">' + g[1].map(function (k) {
@@ -2675,14 +2677,14 @@
       '<div class="ikili" style="align-items:end;margin-top:8px"><div><label>' + (p.sifreVar ? 'Yeni şifre (değişmeyecekse boş)' : 'Şifre (en az 6 karakter)') + '</label><input type="text" class="pSifre" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:#1d2433"><input type="checkbox" class="pAktif"' + (p.aktif === false ? '' : ' checked') + ' style="width:18px;height:18px" onchange="pOzet(this.closest(\'.pKart\'))"> Aktif</label>' +
       '<button type="button" class="svKalemSil" title="Listeden çıkar" onclick="this.closest(\'.pKart\').remove()">✕</button></div></div>';
-    d.querySelector('.pAd').value = p.ad || ''; d.querySelector('.pKadi').value = p.kadi || '';
+    d.querySelector('.pAd').value = p.ad || ''; d.querySelector('.pKadi').value = p.kadi || ''; d.querySelector('.pTel').value = p.telefon || '';
     el('pListe').appendChild(d); pOzet(d);
     if (yeni) d.querySelector('.pAd').focus();
   }
   function personelKaydet() {
     var liste = Array.prototype.map.call(document.querySelectorAll('#pListe .pKart'), function (r) {
       var x = { ad: r.querySelector('.pAd').value.trim(), kadi: r.querySelector('.pKadi').value.trim().toLocaleLowerCase('tr-TR'), eskiKadi: r.dataset.eskiKadi,
-        yeniSifre: r.querySelector('.pSifre').value.trim(), aktif: r.querySelector('.pAktif').checked,
+        yeniSifre: r.querySelector('.pSifre').value.trim(), aktif: r.querySelector('.pAktif').checked, telefon: r.querySelector('.pTel').value.trim(),
         yetkiler: Array.prototype.filter.call(r.querySelectorAll('.pY'), function (c) { return c.checked; }).map(function (c) { return c.dataset.k; }) };
       return x;
     }).filter(function (p) { return p.ad; });
@@ -5495,13 +5497,20 @@
     var e = Math.round((1 - (1 - i / 100) * (1 - g / 100)) * 10000) / 100;
     return '%' + i + ' + %' + g + '<br><span class="ad">(%' + String(e).replace('.', ',') + ')</span>';
   }
+  // "KANAL FANLARI / 220 (V) - 50 (Hz) - 75 (W)" → başlık + maddeler
+  function satOzellikHtml(t) {
+    t = String(t || '').trim(); if (!t) return '';
+    var i = t.indexOf(' / '), bas = i > 0 ? t.slice(0, i) : '', govde = i > 0 ? t.slice(i + 3) : t;
+    return (bas ? '<b>' + esc(bas) + '</b>' : '') + govde.split(/\s+-\s+/).map(function (p) { return esc(p.trim()); }).join(' · ');
+  }
   function satYazdirIc(w) {
     var a = (sat.veri && sat.veri.ayar) || {}, m = satMusteriAl(), p = el('satPara').value, t = satHesap(), x = function (v) { return esc(v == null ? '' : v); };
     var tarih = new Date(), pr = sat.liste && sat.liste.filter(function (y) { return y.no === sat.no; })[0]; if (pr) tarih = new Date(pr.tarih);
     var gun = Number(a.gecerlilik) || 0, gecer = gun ? new Date(tarih.getTime() + gun * 864e5).toLocaleDateString('tr-TR') : '';
+    var ozVar = sat.satirlar.some(function (y) { return (satUrun(y.kod) || {}).ozellik; });
     var satir = sat.satirlar.map(function (y) {
       var img = sat.resim[(satUrun(y.kod) || {}).resim];
-      return '<tr><td class="im">' + (img ? '<img src="' + img + '">' : '') + '</td><td><b>' + x(y.kod) + '</b><br><span class="ad">' + x(y.ad) + (y.aciklama ? '<br>' + x(y.aciklama) : '') + '</span></td><td class="r">' + y.adet + ' ' + x(y.birim || '') + '</td><td class="r">' + satPara(y.fiyat, p) + '</td><td class="r">' + satIskMetin(y.isk, t.g) + '</td><td class="r">' + satPara(y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</td><td class="r"><b>' + satPara(y.adet * y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</b></td></tr>';
+      return '<tr><td class="im">' + (img ? '<img src="' + img + '">' : '') + '</td><td class="ur"><b>' + x(y.kod) + '</b><br><span class="ad">' + x(y.ad) + (y.aciklama ? '<br>' + x(y.aciklama) : '') + '</span></td>' + (ozVar ? '<td class="oz">' + satOzellikHtml((satUrun(y.kod) || {}).ozellik) + '</td>' : '') + '<td class="r">' + y.adet + ' ' + x(y.birim || '') + '</td><td class="r">' + satPara(y.fiyat, p) + '</td><td class="r">' + satIskMetin(y.isk, t.g) + '</td><td class="r">' + satPara(y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</td><td class="r"><b>' + satPara(y.adet * y.fiyat * (1 - y.isk / 100) * (1 - t.g / 100), p) + '</b></td></tr>';
     }).join('');
     var oranlar = Object.keys(t.oran).filter(function (o) { return t.oran[o] > 0; });
     var top = '<div><span>Liste toplamı</span><span>' + satPara(t.liste, p) + '</span></div>' + (t.liste - t.net > 0.004 ? '<div><span>Ürün iskontoları</span><span>− ' + satPara(t.liste - t.net, p) + '</span></div>' : '') +
@@ -5516,15 +5525,15 @@
       '.bas{text-align:right}.bas h1{margin:0;font-size:22px;color:#1f3f8f;letter-spacing:1px}.bas div{margin-top:2px}' +
       '.kutular{display:flex;gap:12px;margin:12px 0}.kutu{flex:1;background:#f4f6fb;border-radius:6px;padding:8px 10px;line-height:1.45}.kutu small{display:block;font-size:9.5px;color:#666;letter-spacing:.5px}' +
       'table{width:100%;border-collapse:collapse}th{background:#1f3f8f;color:#fff;font-size:10.5px;text-align:left;padding:6px}td{padding:5px 6px;border-bottom:1px solid #e3e6ee;vertical-align:middle}.r{text-align:right;white-space:nowrap}' +
-      'td.im{width:58px}td.im img{width:52px;height:52px;object-fit:contain}.ad{font-size:10.5px;color:#444}tr{page-break-inside:avoid}' +
+      'td.im{width:58px}td.im img{width:52px;height:52px;object-fit:contain}td.oz{font-size:9.5px;color:#24406f;line-height:1.4;width:26%}td.ur{width:24%;word-break:normal}td.oz b{display:block;font-size:9.5px;color:#1f3f8f;letter-spacing:.3px}.tel{font-weight:700;color:#1f3f8f}.ad{font-size:10.5px;color:#444}tr{page-break-inside:avoid}' +
       '.top{width:290px;margin:10px 0 0 auto}.top div{display:flex;justify-content:space-between;padding:3px 0}.top .b{font-weight:700;border-top:1px solid #ccc;margin-top:3px;padding-top:5px}.top .g{border-top:2px solid #1f3f8f;margin-top:5px;padding-top:7px;font-size:15px;font-weight:800;color:#1f3f8f}' +
       '.alt{margin-top:14px;border-top:1px solid #ddd;padding-top:8px;line-height:1.5;white-space:pre-wrap}' +
       '</style></head><body>' +
       '<div class="ust"><div>' + (logo ? '<img src="' + logo + '">' : '') + '<div class="fa"><b>' + x(a.firma || '') + '</b>' + (firmaAlt ? '<br>' + firmaAlt : '') + (a.vergi ? '<br>' + x(a.vergi) : '') + '</div></div>' +
       '<div class="bas"><h1>PROFORMA FATURA</h1><div>No: <b>' + x(sat.no || 'TASLAK') + '</b></div><div>Tarih: ' + tarih.toLocaleDateString('tr-TR') + '</div>' + (gecer ? '<div>Geçerlilik: ' + gecer + '</div>' : '') + '</div></div>' +
       '<div class="kutular"><div class="kutu"><small>SAYIN</small><b>' + x(m.unvan) + '</b>' + (m.yetkili || m.telefon ? '<br>' + x([m.yetkili, m.telefon, m.eposta].filter(Boolean).join(' · ')) : '') + (m.adres || m.il ? '<br>' + x([m.adres, m.il].filter(Boolean).join(' / ')) : '') + (m.vd || m.vkn ? '<br>VD: ' + x(m.vd) + (m.vkn ? ' · VKN/TCKN ' + x(m.vkn) : '') : '') + '</div>' +
-      '<div class="kutu" style="flex:0 0 200px"><small>HAZIRLAYAN</small><b>' + x(sat.sahip || (durum.ben && durum.ben.ad) || '') + '</b><br>Satış</div></div>' +
-      '<table><tr><th></th><th>Ürün</th><th class="r">Miktar</th><th class="r">Liste fiyatı</th><th class="r">İsk.</th><th class="r">Net birim</th><th class="r">Tutar</th></tr>' + satir + '</table>' +
+      '<div class="kutu" style="flex:0 0 200px"><small>HAZIRLAYAN</small><b>' + x(sat.sahip || (durum.ben && durum.ben.ad) || '') + '</b><br>Satış' + (function () { var tel = ((sat.veri && sat.veri.telefonlar) || {})[sat.sahip || (durum.ben && durum.ben.ad) || '']; return tel ? '<br><span class="tel">☎ ' + x(tel) + '</span>' : ''; })() + '</div></div>' +
+      '<table><tr><th></th><th>Ürün</th>' + (ozVar ? '<th>Özellikler</th>' : '') + '<th class="r">Miktar</th><th class="r">Liste fiyatı</th><th class="r">İsk.</th><th class="r">Net birim</th><th class="r">Tutar</th></tr>' + satir + '</table>' +
       '<div class="top">' + top + '</div>' +
       (el('satNot').value.trim() ? '<div class="alt"><b>Notlar:</b> ' + x(el('satNot').value.trim()) + '</div>' : '') +
       (function () { var k = []; if (satSayiOku('satKurUsd') && sat.satirlar.length && (el('satPara').value !== 'TL' || el('satFiyatTipi').value !== 'WEB')) k.push('1 USD = ' + satPara(satSayiOku('satKurUsd'), 'TL')); if (satSayiOku('satKurEur') && el('satPara').value === 'EUR') k.push('1 EUR = ' + satPara(satSayiOku('satKurEur'), 'TL')); return k.length ? '<div class="alt" style="border:0;margin-top:4px;padding-top:0"><b>Kur:</b> ' + k.join(' · ') + '</div>' : ''; })() +
@@ -5672,6 +5681,7 @@
     satUrunHaritaKaynak = null;
     el('satOzFiyat').textContent = o.fiyat ? '✓ ' + o.fiyat + ' ürünün fiyatı' + (o.fiyatTarih ? ' · ' + o.fiyatTarih : '') : 'Henüz yüklenmedi';
     el('satOzUrun').textContent = o.urun ? '✓ ' + o.urun + ' ürün' : 'Yüklenmedi (depodaki ürün adları kullanılır)';
+    if (el('satOzOzellik')) el('satOzOzellik').textContent = sat.veri && sat.veri.ozellikSay ? '✓ ' + sat.veri.ozellikSay + ' üründe özellik var' : 'Yüklenmedi';
     el('satOzMusteri').textContent = o.musteri ? '✓ ' + o.musteri + ' müşteri' : 'Henüz yüklenmedi';
     el('satOzResim').textContent = o.resim ? '✓ ' + (o.resimDosya || 0) + ' resim · ' + o.resim + ' üründe resim var' : 'Henüz resim yok';
   }
@@ -5682,6 +5692,7 @@
   }
   var SAT_ALAN = {
     fiyat: [['kod', 'Stok kodu', ['STOKKODU', 'URUNKODU', 'MALZEMEKODU', 'KOD', 'STOKKOD', 'SKU']], ['liste', 'Liste fiyatı', ['LISTEFIYATI', 'LISTE', 'DOLARFIYAT', 'USDFIYAT', 'SATISFIYATI', 'BIRIMFIYAT', 'FIYAT']], ['web', 'Web fiyatı (₺)', ['WEBFIYATI', 'WEB', 'TLFIYAT', 'PERAKENDE']], ['kdv', 'KDV %', ['KDVORANI', 'KDV']]],
+    ozellik: [['kod', 'Stok kodu', ['STOKKODU', 'URUNKODU', 'MALZEMEKODU', 'KOD', 'STOKKOD', 'SKU']], ['ozellik', 'Özellik', ['OZELLIK', 'OZELLIKLER', 'TEKNIKOZELLIK', 'URUNADI', 'ACIKLAMA', 'TANIM', 'ADI']]],
     urun: [['kod', 'Stok kodu', ['STOKKODU', 'URUNKODU', 'MALZEMEKODU', 'KOD', 'STOKKOD', 'SKU']], ['ad', 'Ürün adı', ['URUNADI', 'STOKADI', 'MALZEMEADI', 'URUNISMI', 'ADI', 'AD', 'URUN', 'TANIM']], ['birim', 'Birim', ['BIRIM', 'OLCUBIRIMI']], ['aciklama', 'Açıklama', ['ACIKLAMA', 'OZELLIK', 'TEKNIKOZELLIK', 'DETAY']]],
     musteri: [['unvan', 'Firma ünvanı', ['FIRMAUNVANI', 'CARIISMI', 'CARIISIM', 'UNVAN', 'UNVANI', 'CARIUNVAN', 'CARIADI', 'FIRMA', 'FIRMAADI', 'MUSTERI', 'MUSTERIADI']], ['yetkili', 'Yetkili', ['YETKILI', 'ILGILIKISI', 'ILGILI', 'YETKILIKISI']], ['telefon', 'Telefon', ['TELEFON', 'TEL', 'GSM', 'CEP', 'TELEFONNO']], ['eposta', 'E-posta', ['EPOSTA', 'EMAIL', 'MAIL', 'MAILADRESI']], ['adres', 'Adres', ['ADRES', 'ADRESI']], ['il', 'İl', ['IL', 'SEHIR', 'ILI']], ['vd', 'Vergi dairesi', ['VERGIDAIRESI', 'VD', 'VDAIRESI']], ['vkn', 'Vergi no', ['VERGINO', 'VERGINUMARASI', 'VKN', 'TCKN', 'VERGIKIMLIKNO', 'TCKIMLIKNO']]]
   };
@@ -5739,18 +5750,19 @@
           (sifir ? '<span class="satRozet s">' + sifir + ' üründe fiyat boş / 0</span>' : '') +
           '<div style="margin-top:6px;font-size:13px">Liste fiyatı para birimi: <select onchange="sat.onizleme.listePara=this.value;satOnizlemeCiz()" style="width:auto;display:inline-block">' + ['USD', 'EUR', 'TL'].map(function (p) { return '<option' + (o.listePara === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select> · Web fiyatı TL kabul edilir.</div>';
       }
+      else if (o.tur === 'ozellik') bilgi += '<span class="satRozet">' + (l.length - yok.length) + ' kod ürünlerle eşleşti</span>' + (yok.length ? '<span class="satRozet s">' + yok.length + ' kod sistemde yok (kaydedilir, ürün eklenince kullanılır): ' + esc(yok.slice(0, 6).map(function (x) { return x.kod; }).join(', ')) + (yok.length > 6 ? '…' : '') + '</span>' : '');
       else bilgi += yok.length ? '<span class="satRozet s">' + yok.length + ' yeni ürün (depoda olmayan) eklenecek</span>' : '';
     }
     el('satOnizleme').innerHTML = '<div class="satOn"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Önizleme — ' + esc(o.ad) + '</b><span style="display:flex;gap:6px"><button class="btn ikincil" style="width:auto;margin:0" onclick="sat.onizleme=null;satOnizlemeCiz()">Vazgeç</button><button class="btn yesil" style="width:auto;margin:0" onclick="satOnizlemeKaydet()">Kaydet</button></span></div>' +
       '<table style="margin-top:8px"><tr><th>Alan</th><th>Excel sütunu</th><th>Örnek (ilk satır)</th></tr>' + alan.map(function (a) { return '<tr><td><b>' + a[1] + '</b></td><td>' + sec(a[0]) + '</td><td>' + esc(String(ilk[a[0]] == null ? '' : ilk[a[0]])) + '</td></tr>'; }).join('') + '</table>' +
-      '<div style="margin-top:8px">' + bilgi + '</div><div style="font-size:12px;color:#6b7488;margin-top:6px">Kaydedince önceki ' + ({ fiyat: 'fiyat listesi', urun: 'ürün listesi', musteri: 'müşteri listesi' })[o.tur] + ' bu dosyayla değiştirilir.</div></div>';
+      '<div style="margin-top:8px">' + bilgi + '</div><div style="font-size:12px;color:#6b7488;margin-top:6px">Kaydedince önceki ' + ({ fiyat: 'fiyat listesi', urun: 'ürün listesi', musteri: 'müşteri listesi', ozellik: 'özellik listesi' })[o.tur] + ' bu dosyayla değiştirilir.</div></div>';
   }
   function satOnizlemeKaydet() {
     var o = sat.onizleme, l = satOnizlemeSatirlar();
     if (!l.length) { alert('Kaydedilecek satır yok. Sütun eşleştirmesini kontrol edin.'); return; }
     el('satOnizleme').innerHTML = '<div class="satOn">Kaydediliyor… (' + l.length + ' satır)</div>';
     satPost({ islem: 'satisYukle', tur: o.tur, satirlar: l }).then(function (j) {
-      sat.onizleme = null; el('satOnizleme').innerHTML = ''; satMsj(({ fiyat: 'Fiyat listesi', urun: 'Ürün listesi', musteri: 'Müşteri listesi' })[o.tur] + ' kaydedildi ✓ ' + j.sonuc.adet + ' satır');
+      sat.onizleme = null; el('satOnizleme').innerHTML = ''; satMsj(({ fiyat: 'Fiyat listesi', urun: 'Ürün listesi', musteri: 'Müşteri listesi', ozellik: 'Özellik listesi' })[o.tur] + ' kaydedildi ✓ ' + j.sonuc.adet + ' satır');
       window.scrollTo({ top: 0 }); return satVeriYukle();
     }).catch(function (e) { el('satOnizleme').innerHTML = '<div class="satOn" style="color:#a8221a">Kaydedilemedi: ' + esc(e.message) + '</div>'; });
   }
@@ -8379,7 +8391,7 @@
   .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
 </style>
 <script>
-  var UYG_SURUM = '20261221172700';
+  var UYG_SURUM = '20261221175159';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
