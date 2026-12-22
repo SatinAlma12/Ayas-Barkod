@@ -1025,7 +1025,7 @@
     <div id="etOzet" class="gizli"></div>
     <div id="etDosyalar"><div class="bos">Yükleniyor…</div></div>
     <div id="etIcerik" class="gizli">
-      <div class="etDosyaUst"><button class="btn ikincil etGeri" onclick="etDosyaAc('')">← Dosyalar</button><div class="etDosyaAd"><b id="etDosyaAd"></b><small id="etDosyaBilgi"></small></div><button class="btn ikincil etSilBtn etYukleYetki" onclick="etDosyaSil()">🗑 Dosyayı Sil</button></div>
+      <div class="etDosyaUst"><button class="btn ikincil etGeri" onclick="etDosyaAc('')">← Dosyalar</button><div class="etDosyaAd"><b id="etDosyaAd"></b><small id="etDosyaBilgi"></small></div><button class="btn ikincil etSilBtn etYukleYetki" onclick="etGecmisKapat()" title="Bugünden önceki günlerde çıkışı okutulmamış siparişleri kapatır">✓ Geçmiş bekleyenleri kapat</button><button class="btn ikincil etSilBtn etYukleYetki" onclick="etDosyaSil()">🗑 Dosyayı Sil</button></div>
       <div id="etGunler" class="etCipler"></div>
       <div id="etPazar" class="etCipler"></div>
       <div class="etUst"><span id="etIlerleme"></span><span class="etAciklama">Gri: kapalı (SKU eşleşmedi) · Sarı: E-ticarette stok yetmiyor</span></div>
@@ -4728,6 +4728,15 @@
           '<span class="etDosyaSag"><strong>' + d.hazir + ' / ' + ac + '</strong><small>sipariş hazır · ' + d.adet + ' adet' + (d.kapali ? ' · ' + d.kapali + ' kapalı' : '') + '</small><span class="etMiniBar"><i style="width:' + (ac ? Math.round(d.hazir / ac * 100) : 0) + '%"></i></span></span></button>';
       }).join('');
   }
+  function etGecmisKapat() {
+    var bugun = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    var l = ((etVeri && etVeri.satirlar) || []).filter(function (x) { return x.durum === 'BEKLİYOR' && x.gun < bugun; });
+    if (!confirm('Bu dosyada bugünden önceki günlerde çıkışı okutulmamış siparişler KAPALI yapılsın mı?' + (l.length ? '\n\nŞu an seçili günde: ' + l.length + ' sipariş' : '') + '\n\nStok değişmez; sadece listeden "gitti" diye kapanırlar. Gerekirse tek tek yeniden açabilirsiniz.')) return;
+    var m = el('etMesaj'); m.className = 'mesaj bilgi'; m.textContent = 'Kapatılıyor…';
+    api('POST', { pin: durum.pin, islem: 'eticGecmisKapat', dosya: etDosyaNo }).then(function (j) {
+      m.className = 'mesaj ok'; m.textContent = j.sonuc.kapatilan + ' geçmiş sipariş kapatıldı ✓'; panelZaman = 0; etYukle();
+    }).catch(function (e) { m.className = 'mesaj hata'; m.textContent = 'Kapatılamadı: ' + e.message; });
+  }
   function etDosyaSil() {
     var d = etDosyaBul(etDosyaNo); if (!d) return;
     var msg = '"' + d.ad + '" dosyası silinsin mi?\n\nİçindeki ' + d.toplam + ' sipariş listeden kalkar.', fisle = false;
@@ -4749,8 +4758,8 @@
     if (x.durum === 'HAZIR') return '<span class="etDurum haz">✓ Hazır</span>';
     if (x.durum === 'KAPALI') return '<span class="etDurum kap">Kapalı</span>';
     var st = (etVeri.stok || {})[x.kod] || 0, sd = (etVeri.stokDetay || {})[x.kod];
-    if (sd && Math.max(sd.etic, sd.alsat) < x.adet) return '<span class="etDurum sar">Stok ' + (sd.alsat ? sd.etic + '+' + sd.alsat + ' AL-SAT' : sd.etic) + '/' + x.adet + '</span>';
-    if (sd && st >= x.adet && sd.etic < x.adet) return '<span class="etDurum bek">Bekliyor · AL-SAT</span>';
+    if (sd && Math.max(sd.etic, sd.alsat, sd.ozel || 0) < x.adet) return '<span class="etDurum sar">Stok ' + (sd.etic + sd.alsat + (sd.ozel || 0)) + '/' + x.adet + '</span>';
+    if (sd && sd.etic < x.adet) return '<span class="etDurum bek">Bekliyor · ' + (sd.alsat >= x.adet ? 'AL-SAT' : 'ÖZEL İMALAT') + '</span>';
     return st < x.adet ? '<span class="etDurum sar">Stok ' + st + '/' + x.adet + '</span>' : '<span class="etDurum bek">Bekliyor</span>';
   }
   function etCiz() {
@@ -4793,8 +4802,8 @@
     el('etmSku').textContent = 'Excel SKU: ' + x.sku;
     var st = (etVeri.stok || {})[x.kod] || 0, ok = x.durum === 'BEKLİYOR', sd = (etVeri.stokDetay || {})[x.kod];
     // Önce E-TİCARET, yetmezse AL-SAT; sipariş tek depodan karşılanır
-    var dus = !sd ? (st >= x.adet ? 'E-TİCARET' : '') : sd.etic >= x.adet ? 'E-TİCARET' : sd.alsat >= x.adet ? 'AL-SAT' : '';
-    var stMetin = sd ? 'E-TİCARET ' + sd.etic + ' · AL-SAT ' + sd.alsat : 'E-TİCARET stok: ' + st;
+    var dus = !sd ? (st >= x.adet ? 'E-TİCARET' : '') : sd.etic >= x.adet ? 'E-TİCARET' : sd.alsat >= x.adet ? 'AL-SAT' : (sd.ozel || 0) >= x.adet ? 'ÖZEL İMALAT' : '';
+    var stMetin = sd ? 'E-TİCARET ' + sd.etic + ' · AL-SAT ' + sd.alsat + ' · ÖZEL İMALAT ' + (sd.ozel || 0) : 'E-TİCARET stok: ' + st;
     if (!dus) st = Math.min(st, x.adet - 1);
     el('etmStok').textContent = !x.kod ? '' : x.durum === 'HAZIR' ? 'Stoktan düşüldü · ' + x.fis + (x.okutan ? ' · ' + x.okutan : '') : stMetin + (dus ? ' → ' + dus + ' deposundan düşülecek' : ' — siparişe yetmiyor (' + x.adet + ' gerekiyor; tek depodan karşılanmalı). Önce E-TİCARET\'e transfer yapın, sonra listeyi yenileyin (↻).' + etDigerMetin(x)) + ((x.esdeger || []).length ? ' · Eşdeğer çeşit de okutulabilir: ' + x.esdeger.join(', ') : '');
     el('etmStok').className = 'etStok' + (ok && st < x.adet ? ' az' : '');
@@ -8443,7 +8452,7 @@
   body.satKaydediyor #satDug .btn { opacity: .55; pointer-events: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261222122743';
+  var UYG_SURUM = '20261222174056';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
