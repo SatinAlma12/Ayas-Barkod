@@ -1157,6 +1157,7 @@
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
       <button type="button" class="btn ikincil ukAraBtn" onclick="urunKartSor()" title="Bir ürünün tüm hareketlerini gör">🔎 Ürün kartı</button>
+      <button type="button" class="btn ikincil ukAraBtn yetkiDuzelt" onclick="kodDuzeltAc()" title="Bir depodaki adedi bir üründen diğerine aktar (ör. telli / telsiz)">🔁 Kod düzelt</button>
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
       <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option><option value="sayilmayan">Sayılmayan Ürünler</option></select><select id="syYer" class="gizli" onchange="raporCiz()"></select>
       <select id="hrDepo" class="gizli" onchange="raporCiz()"><option value="">Tüm Depolar</option></select><select id="raporTur" class="gizli" onchange="raporCiz()"><option value="">Tümü</option><option>GİRİŞ</option><option>TRANSFER</option><option>ÇIKIŞ</option><option>SAYIM</option></select>
@@ -5856,6 +5857,43 @@
 <script>
   /* ===== Hareket düzelt: adet + depo ===== */
   var DZ_DEPOLAR = ['SAYIM DEPO', 'E-TİCARET', 'BAYİ', 'AYRILMIŞ', 'İHRACAT', 'SHOWROOM'];
+  // Stok kod düzeltme: depo + eski ürün + yeni ürün + adet
+  function kodDuzeltAc() {
+    if (!yetkiVar('duzelt')) { alert('Bu işlem için "düzeltme" yetkisi gerekiyor.'); return; }
+    dzKapat();
+    var depolar = ['BAYİ', 'E-TİCARET', 'İHRACAT', 'SHOWROOM', 'AL-SAT', 'ÖZEL İMALAT'];
+    var d = document.createElement('div'); d.id = 'dzPerde';
+    d.onclick = function (e) { if (e.target === d) dzKapat(); };
+    d.innerHTML = '<div id="dzKutu"><h3>Stok kod düzeltme</h3><div class="dzAlt">Seçilen depodaki adedi bir üründen diğerine aktarır (ör. telsiz → telli). DEVİR fişi olarak kaydedilir; giriş/çıkış raporlarını etkilemez.</div>' +
+      '<label>Depo</label><select id="kdYer">' + depolar.map(function (y) { return '<option>' + esc(y) + '</option>'; }).join('') + '</select>' +
+      '<label>Yanlış (eski) ürün — stok kodu / barkod</label><input type="text" id="kdEski" autocomplete="off" data-kucuk><div class="dzNot" id="kdEskiB"></div>' +
+      '<label>Doğru (yeni) ürün — stok kodu / barkod</label><input type="text" id="kdYeni" autocomplete="off" data-kucuk><div class="dzNot" id="kdYeniB"></div>' +
+      '<label>Aktarılacak adet</label><input type="number" id="kdAdet" min="1" step="1" inputmode="numeric">' +
+      '<label>Sebep</label><input type="text" id="kdSebep" autocomplete="off" placeholder="örn. TELLİ / TELSİZ AYRIMI">' +
+      '<div id="kdHata" style="color:#c62828;font-size:13px;font-weight:600;margin-top:8px"></div><div class="dzBtn"><button type="button" class="btn ikincil" onclick="dzKapat()">Vazgeç</button><button type="button" class="btn" id="kdKaydet">Aktar</button></div></div>';
+    document.body.appendChild(d);
+    var bilgi = function () {
+      var y = el('kdYer').value;
+      [['kdEski', 'kdEskiB'], ['kdYeni', 'kdYeniB']].forEach(function (p) {
+        var v = el(p[0]).value.trim(), u = v ? bul(v) : null;
+        el(p[1]).textContent = !v ? '' : !u ? 'Ürün bulunamadı' : u.kod + ' · ' + (u.ad || '') + ' — ' + y + ' stoğu: ' + (((stok || {})[u.kod] || {})[y] || 0);
+      });
+    };
+    ['kdYer', 'kdEski', 'kdYeni'].forEach(function (i) { el(i).addEventListener('input', bilgi); el(i).addEventListener('change', bilgi); });
+    el('kdKaydet').onclick = function () {
+      var y = el('kdYer').value, a = bul(el('kdEski').value.trim()), b = bul(el('kdYeni').value.trim()), n = Math.floor(Number(el('kdAdet').value)), sb = el('kdSebep').value.trim();
+      var hata = function (m) { el('kdHata').textContent = m; };
+      if (!a) return hata('Eski ürünü bulamadım.'); if (!b) return hata('Yeni ürünü bulamadım.'); if (a.kod === b.kod) return hata('İki ürün aynı.');
+      if (!(n > 0)) return hata('Adet yazın.'); if (!sb) return hata('Sebep yazın.');
+      if (!confirm(y + ' deposunda ' + n + ' adet\n' + a.kod + '  →  ' + b.kod + '\naktarılsın mı?')) return;
+      el('kdKaydet').disabled = true; hata('');
+      api('POST', { pin: durum.pin, islem: 'kodDuzelt', yer: y, eskiKod: a.kod, yeniKod: b.kod, adet: n, sebep: sb }).then(function (j) {
+        stok = j.sonuc.stok || stok; dzKapat(); raporVeri = {}; raporYukle();
+        alert('Kaydedildi: ' + j.sonuc.fisNo + '\n' + y + ': ' + j.sonuc.eski.kod + ' = ' + j.sonuc.eski.adet + ' · ' + j.sonuc.yeni.kod + ' = ' + j.sonuc.yeni.adet);
+      }).catch(function (e) { el('kdKaydet').disabled = false; hata(e.message); });
+    };
+    setTimeout(function () { el('kdEski').focus(); }, 50);
+  }
   function dzKapat() { var p = el('dzPerde'); if (p) p.remove(); }
   satirDuzelt = function (i) {
     var s = filtreliSatirlar()[i]; if (!s) return;
@@ -8391,7 +8429,7 @@
   .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
 </style>
 <script>
-  var UYG_SURUM = '20261222083332';
+  var UYG_SURUM = '20261222115722';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
