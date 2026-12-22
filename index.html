@@ -5449,24 +5449,35 @@
   }
   function satYeni() {
     if (sat.kirli && sat.satirlar.length && !confirm('Kaydedilmemiş değişiklikler silinsin mi?')) return;
-    sat.satirlar = []; sat.no = ''; sat.durum = ''; sat.sahip = ''; sat.kirli = false;
+    sat.satirlar = []; sat.no = ''; sat.durum = ''; sat.sahip = ''; sat.kirli = false; sat.taslak = '';
     satMusteriYaz({}); el('satGenelIsk').value = 0; el('satPara').value = 'TL'; el('satNot').value = ((sat.veri || {}).ayar || {}).not || ''; satVarsayilan();
     satMsj(''); satSekSec('yeni'); el('satM_unvan').focus();
   }
   function satVarsayilan() { var a = (sat.veri && sat.veri.ayar) || {}; el('satFiyatTipi').value = a.fiyatTipi === 'WEB' ? 'WEB' : 'LİSTE'; el('satKurUsd').value = a.kurUsd || ''; el('satKurEur').value = a.kurEur || ''; }
-  function satKopyala() { sat.no = ''; sat.durum = ''; sat.sahip = ''; sat.kirli = true; satMsj('Kopya hazır — kaydedince yeni proforma numarası alır.', 'bilgi'); satCiz(); }
+  function satKopyala() { sat.no = ''; sat.taslak = ''; sat.durum = ''; sat.sahip = ''; sat.kirli = true; satMsj('Kopya hazır — kaydedince yeni proforma numarası alır.', 'bilgi'); satCiz(); }
   function satIstek() {
-    return { islem: 'proformaKaydet', no: sat.no, musteri: satMusteriAl(), genelIsk: Number(el('satGenelIsk').value) || 0, para: el('satPara').value, not: el('satNot').value.trim(),
+    if (!sat.no && !sat.taslak) sat.taslak = 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    return { islem: 'proformaKaydet', no: sat.no, taslak: sat.no ? '' : sat.taslak, musteri: satMusteriAl(), genelIsk: Number(el('satGenelIsk').value) || 0, para: el('satPara').value, not: el('satNot').value.trim(),
       fiyatTipi: el('satFiyatTipi').value, kurUsd: satSayiOku('satKurUsd'), kurEur: satSayiOku('satKurEur'),
       satirlar: sat.satirlar.map(function (x) { return { kod: x.kod, ad: x.ad, aciklama: x.aciklama || '', birim: x.birim, adet: x.adet, fiyat: x.fiyat, isk: x.isk, kdv: x.kdv, elle: !!x.elle }; }) };
   }
+  // Aynı anda tek kayıt: kayıt sürerken gelen Kaydet / Yazdır / WhatsApp aynı isteği bekler (mükerrer proforma açılmaz)
+  var satKayitSuruyor = null;
   function satKaydet() {
+    if (satKayitSuruyor) return satKayitSuruyor;
+    var pr = satKaydetIc();
+    satKayitSuruyor = pr; document.body.classList.add('satKaydediyor');
+    var bitir = function () { satKayitSuruyor = null; document.body.classList.remove('satKaydediyor'); };
+    pr.then(bitir, bitir);
+    return pr;
+  }
+  function satKaydetIc() {
     var q = satIstek();
     if (!q.musteri.unvan) { satMsj('Müşteri ünvanını yazın ya da listeden seçin.', 'hata'); el('satM_unvan').focus(); return Promise.reject(new Error('müşteri')); }
     if (!q.satirlar.length) { satMsj('En az bir ürün ekleyin.', 'hata'); return Promise.reject(new Error('ürün')); }
     satMsj('Kaydediliyor…', 'bilgi');
     return satPost(q).then(function (j) {
-      var p = j.sonuc; sat.no = p.no; sat.durum = p.durum; sat.sahip = p.hazirlayan; sat.kirli = false; satProformaGuncelle(p);
+      var p = j.sonuc; sat.no = p.no; sat.durum = p.durum; sat.sahip = p.hazirlayan; sat.kirli = false; sat.taslak = ''; satProformaGuncelle(p);
       satMsj('Kaydedildi ✓ ' + p.no + ' · ' + satPara(p.toplam.genel, p.para)); satCiz(); return p;
     }).catch(function (e) { satMsj('Kaydedilemedi: ' + e.message, 'hata'); throw e; });
   }
@@ -5567,7 +5578,7 @@
   function satProformaAc(no) {
     var p = (sat.liste || []).filter(function (x) { return x.no === no; })[0]; if (!p) return;
     if (sat.kirli && sat.satirlar.length && sat.no !== no && !confirm('Açık proformadaki kaydedilmemiş değişiklikler silinsin mi?')) return;
-    sat.no = p.no; sat.durum = p.durum; sat.sahip = p.hazirlayan; sat.kirli = false;
+    sat.no = p.no; sat.durum = p.durum; sat.sahip = p.hazirlayan; sat.kirli = false; sat.taslak = '';
     sat.satirlar = p.satirlar.map(function (x) { return Object.assign({}, x); });
     satMusteriYaz(p.musteri); el('satGenelIsk').value = p.genelIsk || 0; el('satPara').value = p.para || 'TL'; el('satNot').value = p.not || '';
     el('satFiyatTipi').value = p.fiyatTipi === 'WEB' ? 'WEB' : 'LİSTE'; el('satKurUsd').value = p.kurUsd ? String(p.kurUsd).replace('.', ',') : ''; el('satKurEur').value = p.kurEur ? String(p.kurEur).replace('.', ',') : '';
@@ -8429,9 +8440,10 @@
   .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
   .kdBtn { display: none; }
   .kodDuzYetki .kdBtn { display: inline-flex; }
+  body.satKaydediyor #satDug .btn { opacity: .55; pointer-events: none; }
 </style>
 <script>
-  var UYG_SURUM = '20261222120827';
+  var UYG_SURUM = '20261222122743';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
