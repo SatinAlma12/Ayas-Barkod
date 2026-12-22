@@ -1151,7 +1151,9 @@
     </div>
     <div class="rgKutu" id="raporGrupKutu">
       <div class="rgBas"><span>Ürün Grubu</span><a href="#" id="rgTemizle" class="gizli" onclick="grupTemizle();return false">Seçimi Temizle</a></div>
+      <input type="text" id="rgAra" class="rgAra" placeholder="🔍 Grup ara: breeze, silent, obra…" autocomplete="off" data-kucuk oninput="grupCiplerCiz()">
       <div class="rgCipler" id="raporGrupCipler"></div>
+      <div class="rgAlt gizli" id="raporGrupAlt"></div>
     </div>
     <div class="rgOzet gizli" id="raporGrupOzet"></div>
     <div class="filtre">
@@ -3989,7 +3991,17 @@
     return k.split('-')[0] || 'DİĞER';
   }
   function grupSecili() { return Object.keys(raporGrup).length > 0; }
-  function grupTemizle() { raporGrup = {}; raporCiz(); }
+  function grupTemizle() { raporGrup = {}; raporAile = ''; rgTumAile = false; if (el('rgAra')) el('rgAra').value = ''; raporCiz(); }
+  // Aile: grup adının ilk kelimesi (BREEZE 4C IVORY → BREEZE, DALAP SKT ALU 120E → DALAP); 17 BREEZE çipi tek çipe iner
+  var raporAile = '', rgTumAile = false;
+  function trSade(x) { return String(x || '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C'); }
+  function grupAilesi(g) { var t = String(g || '').trim().split(/\s+/)[0] || g, m = /^[A-ZÇĞİÖŞÜ]+/.exec(t); return trSade(m && m[0].length >= 2 ? m[0] : t); }
+  function aileSec(a) {
+    raporGrup = {}; raporAile = a;
+    if (a) { var r = raporVeri[raporTuru]; ((r && r.satirlar) || []).forEach(function (s) { if (s.kod && grupAilesi(urunGrubu(s.kod)) === a) raporGrup[urunGrubu(s.kod)] = 1; }); }
+    raporCiz();
+  }
+  function aileAltSec(g) { raporGrup = {}; if (g) raporGrup[g] = 1; else return aileSec(raporAile); raporCiz(); }
   function grupSec(g) {
     if (g === '') raporGrup = {}; else if (raporGrup[g]) delete raporGrup[g]; else raporGrup[g] = 1;
     raporCiz();
@@ -4005,14 +4017,32 @@
   function grupCiplerCiz() {
     var r = raporVeri[raporTuru], k = el('raporGrupKutu');
     if (!r || !r.satirlar) { k.classList.add('gizli'); return; }
-    var say = {}, tum = {};
-    r.satirlar.forEach(function (s) { if (!s.kod) return; var g = urunGrubu(s.kod); (say[g] = say[g] || {})[s.kod] = 1; tum[s.kod] = 1; });
-    var gl = Object.keys(say).sort(function (a, b) { return a.localeCompare(b, 'tr'); });
-    Object.keys(raporGrup).forEach(function (g) { if (!say[g]) gl.push(g); });   // seçili ama bu sekmede kaydı olmayan grup da görünsün
-    k.classList.toggle('gizli', !gl.length);
+    var say = {}, tum = {}, aile = {}, ad = {};
+    r.satirlar.forEach(function (s) {
+      if (!s.kod) return; var g = urunGrubu(s.kod), a = grupAilesi(g);
+      (say[g] = say[g] || {})[s.kod] = 1; tum[s.kod] = 1;
+      aile[a] = aile[a] || { gr: {}, kod: {} }; aile[a].gr[g] = 1; aile[a].kod[s.kod] = 1;
+      var w = (g.split(/\s+/)[0].match(/^[A-ZÇĞİÖŞÜ]+/) || [g])[0]; ad[a] = ad[a] && ad[a].length >= w.length ? ad[a] : (w.length >= 2 ? w : g.split(/\s+/)[0]);
+    });
+    k.classList.toggle('gizli', !Object.keys(aile).length);
     var n = function (o) { return o ? Object.keys(o).length : 0; };
-    el('raporGrupCipler').innerHTML = '<button class="rgCip' + (grupSecili() ? '' : ' secili') + '" onclick="grupSec(\'\')">Tümü <i>' + n(tum) + '</i></button>' +
-      gl.map(function (g) { return '<button class="rgCip' + (raporGrup[g] ? ' secili' : '') + '" onclick="grupSec(\'' + esc(g) + '\')">' + esc(g) + ' <i>' + n(say[g]) + '</i></button>'; }).join('');
+    var q = trSade((el('rgAra') && el('rgAra').value) || '').trim();
+    var al = Object.keys(aile).filter(function (a) { return !q || a.indexOf(q) >= 0 || Object.keys(aile[a].gr).some(function (g) { return trSade(g).indexOf(q) >= 0; }); })
+      .sort(function (x, y) { return n(aile[y].kod) - n(aile[x].kod) || x.localeCompare(y, 'tr'); });
+    var LIM = 12, goster = (rgTumAile || q) ? al : al.slice(0, LIM);
+    if (raporAile && goster.indexOf(raporAile) < 0 && aile[raporAile]) goster.push(raporAile);
+    el('raporGrupCipler').innerHTML = '<button class="rgCip' + (grupSecili() ? '' : ' secili') + '" onclick="aileSec(\'\')">Tümü <i>' + n(tum) + '</i></button>' +
+      goster.map(function (a) { return '<button class="rgCip' + (raporAile === a && grupSecili() ? ' secili' : '') + '" onclick="aileSec(\'' + esc(a) + '\')">' + esc(ad[a] || a) + ' <i>' + n(aile[a].kod) + '</i></button>'; }).join('') +
+      (!rgTumAile && !q && al.length > LIM ? '<button class="rgCip rgDaha" onclick="rgTumAile=true;grupCiplerCiz()">+' + (al.length - LIM) + ' aile daha ▾</button>' : '') +
+      (rgTumAile && !q && al.length > LIM ? '<button class="rgCip rgDaha" onclick="rgTumAile=false;grupCiplerCiz()">Daha az ▴</button>' : '');
+    // seçili ailenin alt modelleri (BREEZE → 4C, 4C IVORY, 5C…)
+    var alt = el('raporGrupAlt'), gl = raporAile && aile[raporAile] ? Object.keys(aile[raporAile].gr).sort(function (a, b) { return a.localeCompare(b, 'tr'); }) : [];
+    if (gl.length > 1) {
+      var hepsi = gl.every(function (g) { return raporGrup[g]; });
+      alt.innerHTML = '<div class="rgAltBas">' + esc(ad[raporAile] || raporAile) + ' modelleri</div><button class="rgCip' + (hepsi ? ' secili' : '') + '" onclick="aileAltSec(\'\')">Tüm ' + esc(ad[raporAile] || raporAile) + ' <i>' + n(aile[raporAile].kod) + '</i></button>' +
+        gl.map(function (g) { var kisa = g.slice(g.split(/\s+/)[0].length).trim() || g; return '<button class="rgCip' + (!hepsi && raporGrup[g] ? ' secili' : '') + '" onclick="aileAltSec(\'' + esc(g) + '\')">' + esc(kisa === g ? g : kisa) + ' <i>' + n(say[g]) + '</i></button>'; }).join('');
+      alt.classList.remove('gizli');
+    } else alt.classList.add('gizli');
     el('rgTemizle').classList.toggle('gizli', !grupSecili());
   }
   function grupOzetCiz() {
@@ -4020,7 +4050,7 @@
     if (!grupSecili() || !raporVeri[raporTuru]) { o.classList.add('gizli'); return; }
     var l = filtreliSatirlar(), urun = {}, top = function (f) { return l.reduce(function (a, s) { return a + (Number(f(s)) || 0); }, 0); };
     l.forEach(function (s) { urun[s.kod] = 1; });
-    var ad = Object.keys(raporGrup).sort().join(' + '), k = [['Seçili Grup', ad], ['Ürün Çeşidi', Object.keys(urun).length]];
+    var ad = raporAile && Object.keys(raporGrup).length > 1 ? raporAile : Object.keys(raporGrup).sort().join(' + '), k = [['Seçili Grup', ad], ['Ürün Çeşidi', Object.keys(urun).length]];
     if (raporTuru === 'stok') k.push(['Toplam stok', top(function (s) { return s.toplam; })], ['Kullanılabilir', top(function (s) { return s.kullanilabilir !== undefined ? s.kullanilabilir : s.toplam; })]);
     else if (raporTuru === 'hareket') k.push(['Giriş', top(function (s) { return s.tur === 'GİRİŞ' && !standMi(s.kod) ? s.adet : 0; }) + ' ADET'], ['Çıkış', top(function (s) { return s.tur === 'ÇIKIŞ' && !standMi(s.kod) ? s.adet : 0; }) + ' ADET']);
     else if (raporTuru === 'sayim') k.push(['Sayılan', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.sayilan; })], ['Fark', top(function (s) { return String(s.not || '').indexOf('AÇILIŞ SAYIMI') === 0 ? 0 : s.fark; })]);
@@ -8450,9 +8480,13 @@
   .kdBtn { display: none; }
   .kodDuzYetki .kdBtn { display: inline-flex; }
   body.satKaydediyor #satDug .btn { opacity: .55; pointer-events: none; }
+  .rgAra { width: 100%; margin: 0 0 8px; }
+  .rgCip.rgDaha { background: #f2f5fa; border-style: dashed; color: #1f55d6; }
+  .rgAlt { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e3e8f0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
 </style>
 <script>
-  var UYG_SURUM = '20261222174056';
+  var UYG_SURUM = '20261222180008';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
