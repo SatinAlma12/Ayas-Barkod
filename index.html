@@ -4942,7 +4942,7 @@
     if (!spVeri || !spVeri.satirlar.length) { kutu.innerHTML = ''; return; }
     var sorun = el('spSorun').checked, kapaliMod = el('spDurumSec').value === 'kapali';
     var t = { satir: 0, acik: 0, adet: 0, kalan: 0, ayrilan: 0, sevk: 0, stok: 0, eksik: 0, urun: 0, eksikUrun: 0, alsatK: 0, alsatA: 0 }, mus = {}, ulk = {};
-    var alsatSet = {}; (spMod === 'ihracat' && spVeri.alsatKodlar || []).forEach(function (k) { alsatSet[k] = 1; });
+    var alsatSet = {}; (spVeri.alsatKodlar || []).forEach(function (k) { alsatSet[k] = 1; });
     spGruplar().forEach(function (g) {
       if (sorun && !(g.serbest < 0)) return;
       var l = g.satirlar.filter(function (x) { return spUyar(g, x); });
@@ -4959,7 +4959,7 @@
     var tk = function (c, b, v, alt) { return '<div class="spTk ' + (c || '') + '"><span>' + b + '</span><b>' + v + '</b><small>' + alt + '</small></div>'; };
     if (!t.satir) { kutu.innerHTML = ''; return; }
     kutu.innerHTML = '<div class="spTopSatir"><span>' + (kapaliMod ? 'Toplam kapalı sipariş adedi' : 'Toplam sipariş adedi') + (filtreli ? ' <small>(filtreye göre)</small>' : '') + '</span><b>' + spSayi(kapaliMod ? t.adet : t.kalan) + ' adet</b>' +
-      (spMod === 'ihracat' ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">İHRACAT <b>' + spSayi(tp - a) + '</b><i>·</i>AL-SAT <b>' + spSayi(a) + '</b></span>'; })() : '') +
+      (spVeri.alsatKodlar ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">' + (spMod === 'ihracat' ? 'İHRACAT' : 'STANDART') + ' <b>' + spSayi(tp - a) + '</b><i>·</i>AL-SAT <b>' + spSayi(a) + '</b></span>'; })() : '') +
       '<em>' + spSayi(kapaliMod ? t.satir : t.acik) + ' sipariş · ' + (spMod === 'ihracat' && Object.keys(ulk).length ? spSayi(Object.keys(ulk).length) + ' ülke · ' : '') + spSayi(musSay) + ' müşteri · ' + spSayi(t.urun) + ' ürün</em></div>';
   }
   var spCizToplam_ = spCiz;
@@ -8391,7 +8391,7 @@
   .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
 </style>
 <script>
-  var UYG_SURUM = '20261221175159';
+  var UYG_SURUM = '20261222083332';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
