@@ -1157,7 +1157,7 @@
     <div class="filtre">
       <input type="text" id="raporAra" placeholder="Ara: ürün, kod, fiş, müşteri…" oninput="raporCiz()" autocomplete="off">
       <button type="button" class="btn ikincil ukAraBtn" onclick="urunKartSor()" title="Bir ürünün tüm hareketlerini gör">🔎 Ürün kartı</button>
-      <button type="button" class="btn ikincil ukAraBtn yetkiDuzelt" onclick="kodDuzeltAc()" title="Bir depodaki adedi bir üründen diğerine aktar (ör. telli / telsiz)">🔁 Kod düzelt</button>
+      <button type="button" class="btn ikincil ukAraBtn kdBtn" onclick="kodDuzeltAc()" title="Bir depodaki adedi bir üründen diğerine aktar (ör. telli / telsiz)">🔁 Kod düzelt</button>
       <select id="iadeYerFiltre" class="gizli" onchange="raporCiz()"><option value="">İade + Arızalı</option></select>
       <select id="sayimGorunum" class="gizli" onchange="raporCiz()"><option value="urun">Ürün Bazında (Birleşik)</option><option value="fis">Fiş Bazında</option><option value="sayilmayan">Sayılmayan Ürünler</option></select><select id="syYer" class="gizli" onchange="raporCiz()"></select>
       <select id="hrDepo" class="gizli" onchange="raporCiz()"><option value="">Tüm Depolar</option></select><select id="raporTur" class="gizli" onchange="raporCiz()"><option value="">Tümü</option><option>GİRİŞ</option><option>TRANSFER</option><option>ÇIKIŞ</option><option>SAYIM</option></select>
@@ -1408,14 +1408,14 @@
     girisGoster(msj || '');
   }
   // Yetki kodları sunucudakiyle aynı (Kod.gs → YETKILER)
-  var YETKI_KISA = { sat_proforma: 'Proforma', sat_yonetim: 'Satış yönetimi', okut_giris: 'Giriş', teslim_al: 'Teslim alma', bilgi_eticaret: 'E-tic. gelen bildirimi', bilgi_bayi: 'Bayi gelen bildirimi', bilgi_ihracat: 'İhracat gelen bildirimi', bilgi_showroom: 'Showroom gelen bildirimi', okut_transfer: 'Transfer', okut_cikis: 'Çıkış', okut_sayim: 'Sayım', rapor: 'Raporlar', duzelt: 'Düzeltme', sil: 'Hareket silme',
+  var YETKI_KISA = { kod_duzelt: 'Kod düzeltme', sat_proforma: 'Proforma', sat_yonetim: 'Satış yönetimi', okut_giris: 'Giriş', teslim_al: 'Teslim alma', bilgi_eticaret: 'E-tic. gelen bildirimi', bilgi_bayi: 'Bayi gelen bildirimi', bilgi_ihracat: 'İhracat gelen bildirimi', bilgi_showroom: 'Showroom gelen bildirimi', okut_transfer: 'Transfer', okut_cikis: 'Çıkış', okut_sayim: 'Sayım', rapor: 'Raporlar', duzelt: 'Düzeltme', sil: 'Hareket silme',
     palet: 'Palet', siparis_gor: 'Sipariş görme', siparis_duzenle: 'Sipariş düzenleme', sv_kabul: 'Servis kabul', sv_depo: 'Servis depo', sv_servis: 'Servis teknik', sv_satis: 'Servis satış', sv_sil: 'Servis silme', admin: 'Yönetici' };
   var MOD_YETKI = { 'GİRİŞ': 'okut_giris', 'TRANSFER': 'okut_transfer', 'ÇIKIŞ': 'okut_cikis', 'SAYIM': 'okut_sayim', 'PALET': 'palet' };
   function yetkiVar(k) { var b = durum.ben || {}; return !!b.admin || (b.yetkiler || []).indexOf(k) >= 0; }
   function yetkiUygula() {
     var b = durum.ben || {}, c = document.body.classList;
     c.toggle('yonetici', !!b.admin);
-    c.toggle('silYetki', yetkiVar('sil')); c.toggle('duzeltYetki', yetkiVar('duzelt'));
+    c.toggle('silYetki', yetkiVar('sil')); c.toggle('duzeltYetki', yetkiVar('duzelt')); c.toggle('kodDuzYetki', yetkiVar('kod_duzelt'));
     c.toggle('svKabulYetki', yetkiVar('sv_kabul')); c.toggle('svSilYetki', yetkiVar('sv_sil'));
     var izinli = Object.keys(MOD_YETKI).filter(function (m) { return yetkiVar(MOD_YETKI[m]); });
     document.querySelectorAll('.mod button[data-m]').forEach(function (bt) { bt.classList.toggle('yetkisiz', izinli.indexOf(bt.dataset.m) < 0); });
@@ -2623,7 +2623,7 @@
   var P_GRUP = [
     ['Okutma', ['okut_giris', 'okut_transfer', 'okut_cikis', 'okut_sayim']],
     ['Bildirim', ['teslim_al', 'oz_teslim', 'bilgi_eticaret', 'bilgi_bayi', 'bilgi_ihracat', 'bilgi_showroom']],
-    ['Raporlar ve hareketler', ['rapor', 'duzelt', 'sil']],
+    ['Raporlar ve hareketler', ['rapor', 'duzelt', 'kod_duzelt', 'sil']],
     ['Servis', ['sv_kabul', 'sv_depo', 'sv_servis', 'sv_satis', 'sv_sil']],
     ['Sipariş', ['siparis_gor', 'siparis_duzenle']],
     ['Palet', ['palet']],
@@ -5859,7 +5859,7 @@
   var DZ_DEPOLAR = ['SAYIM DEPO', 'E-TİCARET', 'BAYİ', 'AYRILMIŞ', 'İHRACAT', 'SHOWROOM'];
   // Stok kod düzeltme: depo + eski ürün + yeni ürün + adet
   function kodDuzeltAc() {
-    if (!yetkiVar('duzelt')) { alert('Bu işlem için "düzeltme" yetkisi gerekiyor.'); return; }
+    if (!yetkiVar('kod_duzelt')) { alert('Bu işlem için "Stok kod düzeltme" yetkisi gerekiyor (Kullanıcılar ekranından verilir).'); return; }
     dzKapat();
     var depolar = ['BAYİ', 'E-TİCARET', 'İHRACAT', 'SHOWROOM', 'AL-SAT', 'ÖZEL İMALAT'];
     var d = document.createElement('div'); d.id = 'dzPerde';
@@ -8427,9 +8427,11 @@
   .spTopSatir .spTopAyr { font-size: 18px; font-weight: 700; color: #dbe5fb; letter-spacing: .3px; }
   .spTopSatir .spTopAyr b { font-size: 22px; font-weight: 800; color: #fff; margin-left: 4px; }
   .spTopSatir .spTopAyr i { font-style: normal; margin: 0 12px; opacity: .6; }
+  .kdBtn { display: none; }
+  .kodDuzYetki .kdBtn { display: inline-flex; }
 </style>
 <script>
-  var UYG_SURUM = '20261222115722';
+  var UYG_SURUM = '20261222120827';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
