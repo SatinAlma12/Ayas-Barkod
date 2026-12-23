@@ -3537,7 +3537,7 @@
       panelGet('?islem=siparisAcik&_=' + Date.now()).then(function (j) { siparisAcik = j.siparisAcik || {}; if (j.ihracatMus) spIhracatMus = j.ihracatMus; spCikisKur(); }).catch(function () { spAcikZaman = 0; });
     }
     var k = el('spCikisKutu'), acik = siparisAcik || {}, ihr = durum.kaynak === 'İHRACAT', srl = function (a, b) { return a.localeCompare(b, 'tr'); };
-    var paletli = (durum.paletler || []).length > 0;
+    var paletli = (durum.paletler || []).length > 0 || ['AL-SAT', 'ÖZEL İMALAT'].indexOf(durum.kaynak) >= 0;   // ortak depolar: hem yurt içi hem ihracat siparişlerine çıkar
     // Paletli sevkiyatta (ihracat paletleri farklı depodan da çıkabilir) iki grup birlikte listelenir: depoya uygun grup üstte
     var ms = Object.keys(acik).filter(function (m) { return (spIhracatMus.indexOf(m) >= 0) === ihr; }).sort(srl);
     var ms2 = paletli ? Object.keys(acik).filter(function (m) { return (spIhracatMus.indexOf(m) >= 0) !== ihr; }).sort(srl) : [];
@@ -8486,7 +8486,7 @@
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
 </style>
 <script>
-  var UYG_SURUM = '20261223092325';
+  var UYG_SURUM = '20261223144917';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
