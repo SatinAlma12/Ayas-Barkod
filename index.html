@@ -4600,13 +4600,13 @@
         if (e.classList.contains('urunLink') || e.children.length) return;
         var t = (e.textContent || '').trim(); if (!t || t.length > 40) return;
         var u = urunByKey[t]; if (!u || u.kod !== t) return;
-        e.classList.add('urunLink'); e.setAttribute('data-urun', t); e.title = 'Transfer için tıklayın';
+        e.classList.add('urunLink'); e.setAttribute('data-urun', t); e.title = 'Stok hareketlerini gör';
       });
     });
   }
   document.addEventListener('click', function (e) {
     var x = e.target.closest && e.target.closest('.urunLink'); if (!x) return;
-    e.preventDefault(); e.stopPropagation(); urunTransfer(x.getAttribute('data-urun'));
+    e.preventDefault(); e.stopPropagation(); urunKartAc(x.getAttribute('data-urun'));   // önce hareketler; transfer kartın içinden
   }, true);
   var utBekle = null;
   new MutationObserver(function (ms) {
@@ -6440,7 +6440,7 @@
   function urunKartAc(kod) {
     ukKapat(); ukVeri = null; ukDepo = '';
     var d = document.createElement('div'); d.id = 'ukPerde'; d.onclick = function (e) { if (e.target === d) ukKapat(); };
-    d.innerHTML = '<div id="ukKutu"><div class="ukUst"><div><h3>' + esc(kod) + '</h3><small id="ukAd">Yükleniyor…</small></div><button type="button" class="grKartBtn grKoyu gizli" onclick="grGeri()" style="margin-left:auto">← Geri</button><button type="button" id="ukExcel" onclick="ukExcel()" style="margin-left:6px">⬇ Excel</button><button type="button" onclick="ukKapat()" style="margin-left:6px">✕ Kapat</button></div><div class="ukIc" id="ukIc"><div class="bos">Hareketler yükleniyor…</div></div></div>';
+    d.innerHTML = '<div id="ukKutu"><div class="ukUst"><div><h3>' + esc(kod) + '</h3><small id="ukAd">Yükleniyor…</small></div><button type="button" class="grKartBtn grKoyu gizli" onclick="grGeri()" style="margin-left:auto">← Geri</button>' + (utYetki() ? '<button type="button" data-k="' + esc(kod) + '" onclick="var k=this.dataset.k;ukKapat();urunTransfer(k)" style="margin-left:6px">⇄ Transfer</button>' : '') + '<button type="button" id="ukExcel" onclick="ukExcel()" style="margin-left:6px">⬇ Excel</button><button type="button" onclick="ukKapat()" style="margin-left:6px">✕ Kapat</button></div><div class="ukIc" id="ukIc"><div class="bos">Hareketler yükleniyor…</div></div></div>';
     document.body.appendChild(d); document.body.style.overflow = 'hidden';
     fetch(API_URL + '?islem=urunKarti&adet=1000&kod=' + encodeURIComponent(kod) + '&pin=' + encodeURIComponent(durum.pin)).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) { oturumHatasi(j.hata); throw new Error(j.hata); }
@@ -8486,7 +8486,7 @@
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
 </style>
 <script>
-  var UYG_SURUM = '20261222180008';
+  var UYG_SURUM = '20261223092325';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
