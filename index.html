@@ -3388,6 +3388,13 @@
     spYukle(); navGuncelle();
   }
   var spIstekNo = 0;
+  setInterval(function () {
+    try {
+      var e = el('siparisEkran'); if (!e || e.classList.contains('gizli') || document.hidden) return;
+      if (document.querySelector('#spForm:not(.gizli), #stForm:not(.gizli), #okModal:not(.gizli), .spHucre input')) return;   // form / düzenleme açıkken bozma
+      if (typeof spYukle === 'function') spYukle(true);
+    } catch (x) {}
+  }, 60000);
   function spYukle() {
     var no = ++spIstekNo, mod = spMod;
     if (!spVeri) el('spListe').innerHTML = '<div class="bos">Yükleniyor…</div>';
@@ -3443,8 +3450,8 @@
       var sira = {}, n = 0; g.satirlar.forEach(function (x) { if (x.durum === 'AÇIK') sira[x.no] = ++n; });  // öncelik sırası filtreden bağımsız
       html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
-        cip('Stok', spSayi(g.stok)) + cip('Sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
-        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s">Sipariş</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Bu ürünün açık siparişlerinde ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
+        cip('Stok', spSayi(g.stok)) + cip('Kalan sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
+        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s" title="Kalan (sevk edilmemiş) adet · sevk varsa yanında sipariş edilen toplam">Kalan</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Bu ürünün açık siparişlerinde ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
         satirlar.map(function (x, sx) {
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
           // Toplam ayrılan: ürünün açık siparişlerindeki ayrılanların toplamı, yalnız ilk satırda bir kez
@@ -3545,11 +3552,11 @@
         if (sorun && !(g.serbest < 0)) return;
         g.satirlar.forEach(function (x) {
           if (!spUyar(g, x)) return;
-          satir.push([g.kod, g.ad, x.musteri + (x.ulke ? ' (' + x.ulke + ')' : ''), spTarihYaz(x.tarih), x.adet, g.stok, x.ayrilan, x.sevk, x.not, x.durum, g.bekleyen, g.ayrilan, g.serbest, g.eksik]);
+          satir.push([g.kod, g.ad, x.musteri + (x.ulke ? ' (' + x.ulke + ')' : ''), spTarihYaz(x.tarih), x.adet, x.sevk, Math.max(0, x.adet - x.sevk), g.stok, x.ayrilan, x.not, x.durum, g.bekleyen, g.ayrilan, g.serbest, g.eksik]);
         });
       });
-      sayfaEkle(wb, 'Sipariş Dökümü', ['Stok Kodu', 'Ürün Adı', 'Müşteri', 'Sipariş Tarihi', 'Sipariş', 'Stok', 'Ayrılan', 'Sevk', 'Not', 'Durum', 'Toplam açık sipariş', 'Toplam ayrılan', 'Serbest', 'Eksik'],
-        satir, [18, 30, 24, 13, 8, 8, 8, 7, 28, 10, 12, 12, 9, 8]);
+      sayfaEkle(wb, 'Sipariş Dökümü', ['Stok Kodu', 'Ürün Adı', 'Müşteri', 'Sipariş Tarihi', 'Sipariş (toplam)', 'Sevk', 'Kalan', 'Stok', 'Ayrılan', 'Not', 'Durum', 'Toplam kalan sipariş', 'Toplam ayrılan', 'Serbest', 'Eksik'],
+        satir, [18, 30, 24, 13, 10, 7, 7, 7, 8, 28, 10, 12, 12, 9, 8]);
       if (!satir.length) { alert('Filtreye uyan sipariş yok.'); return; }
       XLSX.writeFile(wb, (spMod === 'ihracat' ? 'Ihracat_Siparis_' : 'Siparis_Dokumu_') + ymd(new Date()) + '.xlsx');
     });
@@ -4361,7 +4368,7 @@
   /* ===== Sipariş: adet / ayrılan yerinde düzeltme ===== */
   // Açık siparişte Sipariş sütunu kalan adedi gösterir (sevk edilen düşülmüş); düzeltmede de kalan yazılır
   function spKalan(x) { return x.durum === 'AÇIK' ? Math.max(0, x.adet - (x.sevk || 0)) : x.adet; }
-  function spKalanYaz(x) { return spSayi(spKalan(x)); }
+  function spKalanYaz(x) { return spSayi(spKalan(x)) + (x.sevk > 0 ? '<small class="spOrj" title="Sipariş edilen ' + x.adet + ', sevk ' + x.sevk + '"> / ' + spSayi(x.adet) + '</small>' : ''); }
   function spHucreDuz(span, no, alan) {
     var x = ((spVeri && spVeri.satirlar) || []).filter(function (y) { return y.no === no; })[0]; if (!x || span.querySelector('input')) return;
     var eski = alan === 'adet' ? spKalan(x) : x[alan], inp = document.createElement('input'), bitti = false;
@@ -8523,9 +8530,10 @@
   .rgAlt { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e3e8f0; display: flex; flex-wrap: wrap; gap: 6px; }
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
   .spAlsatLink { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.6); }
+  .spOrj { color: #8a93a6; font-weight: 500; font-size: 11px; }
 </style>
 <script>
-  var UYG_SURUM = '20261224173456';
+  var UYG_SURUM = '20261224181245';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
