@@ -3353,6 +3353,24 @@
   document.addEventListener('visibilitychange', spOtomatik);
   function spYetki() { return yetkiVar('siparis_gor') || yetkiVar('siparis_duzenle'); }
   // İhracat üst stok kutusu: İHRACAT · AL-SAT · Toplam
+  // AL-SAT dökümü: hangi ürünler al-sat sayıldı, hangileri sayılmadı (filtredeki açık siparişler)
+  function spAlsatDokum() {
+    var set = {}; (spVeri.alsatKodlar || []).forEach(function (k) { set[k] = 1; });
+    var g = {}, sorun = el('spSorun').checked;
+    spGruplar().forEach(function (gr) {
+      if (sorun && !(gr.serbest < 0)) return;
+      gr.satirlar.filter(function (x) { return spUyar(gr, x) && x.durum === 'AÇIK'; }).forEach(function (x) { var o = g[x.kod] = g[x.kod] || { kod: x.kod, ad: x.ad || gr.ad, kalan: 0, al: !!set[x.kod] }; o.kalan += Math.max(0, x.adet - x.sevk); });
+    });
+    var l = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return (b.al - a.al) || b.kalan - a.kalan; });
+    var al = l.filter(function (x) { return x.al; }), st = l.filter(function (x) { return !x.al; });
+    var sat = function (x) { return '<div class="fmSatir"><span><b>' + esc(x.kod) + '</b><small>' + esc(x.ad || '') + '</small></span><b class="adet">' + spSayi(x.kalan) + '</b></div>'; };
+    el('okBaslik').textContent = 'AL-SAT · ' + spSayi(al.reduce(function (t, x) { return t + x.kalan; }, 0)) + ' ADET';
+    el('okAlt').textContent = al.length + ' ürün al-sat sayıldı · ' + st.length + ' ürün standart';
+    el('okIc').innerHTML = '<div class="fmNot" style="background:#f2f5fa;color:#3b4a66">Al-sat sayılan: AL-SAT deposunda stoğu olan ya da bu depoya hiç girmiş/çıkmış ürünler + E-Tablo\'daki <b>"Al-Sat Ürünleri"</b> sayfasına yazılan kodlar/gruplar. Eksik bir al-sat ürünü standart listesinde görürseniz kodunu (ya da PLASTİK gibi grubunu) o sayfanın A sütununa ekleyin.</div>' +
+      '<div class="fmSatir" style="color:#8a5a00;font-size:12px;font-weight:700"><span>AL-SAT sayılanlar</span><span>Bekleyen</span></div>' + (al.map(sat).join('') || '<div class="bos">Yok</div>') +
+      '<div class="fmSatir" style="color:#6b7488;font-size:12px;font-weight:700;margin-top:10px"><span>STANDART sayılanlar</span><span>Bekleyen</span></div>' + (st.map(sat).join('') || '<div class="bos">Yok</div>');
+    el('okModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
+  }
   function ihDepoYaz(v) {
     el('ihDepo').innerHTML = ''; return;   // stok etiketleri kaldırıldı; sipariş dağılımı mavi toplam kutusunda
     var d = v.depoStok || 0, a = v.alsatStok || 0;
@@ -5019,7 +5037,7 @@
     var tk = function (c, b, v, alt) { return '<div class="spTk ' + (c || '') + '"><span>' + b + '</span><b>' + v + '</b><small>' + alt + '</small></div>'; };
     if (!t.satir) { kutu.innerHTML = ''; return; }
     kutu.innerHTML = '<div class="spTopSatir"><span>' + (kapaliMod ? 'Toplam kapalı sipariş adedi' : 'Toplam sipariş adedi') + (filtreli ? ' <small>(filtreye göre)</small>' : '') + '</span><b>' + spSayi(kapaliMod ? t.adet : t.kalan) + ' adet</b>' +
-      (spVeri.alsatKodlar ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">' + (spMod === 'ihracat' ? 'İHRACAT' : 'STANDART') + ' <b>' + spSayi(tp - a) + '</b><i>·</i>AL-SAT <b>' + spSayi(a) + '</b></span>'; })() : '') +
+      (spVeri.alsatKodlar ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">' + (spMod === 'ihracat' ? 'İHRACAT' : 'STANDART') + ' <b>' + spSayi(tp - a) + '</b><i>·</i><span class="spAlsatLink" onclick="spAlsatDokum()" title="Hangi ürünler al-sat sayılıyor?">AL-SAT <b>' + spSayi(a) + '</b></span></span>'; })() : '') +
       '<em>' + spSayi(kapaliMod ? t.satir : t.acik) + ' sipariş · ' + (spMod === 'ihracat' && Object.keys(ulk).length ? spSayi(Object.keys(ulk).length) + ' ülke · ' : '') + spSayi(musSay) + ' müşteri · ' + spSayi(t.urun) + ' ürün</em></div>';
   }
   var spCizToplam_ = spCiz;
@@ -8504,9 +8522,10 @@
   .rgCip.rgDaha { background: #f2f5fa; border-style: dashed; color: #1f55d6; }
   .rgAlt { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e3e8f0; display: flex; flex-wrap: wrap; gap: 6px; }
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
+  .spAlsatLink { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.6); }
 </style>
 <script>
-  var UYG_SURUM = '20261224105441';
+  var UYG_SURUM = '20261224173456';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
