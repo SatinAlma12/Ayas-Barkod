@@ -4491,6 +4491,8 @@
     if (f.teslimBekliyor) h += '<div class="fmNot" style="background:#fff7e0;color:#7a5200">⏳ Teslim bekleniyor — depo teslim alınca ' + esc(f.hedef) + ' stoğuna geçer.</div>';
     if (f.teslim) h += '<div class="fmNot" style="background:#eaf6ee;color:#1b6e35">✓ Depo teslim aldı · ' + esc(f.teslim.tarih) + (f.teslim.not ? ' · ' + esc(f.teslim.not) : '') + '</div>';
     if (f.siparis && f.siparis.length) h += '<div class="fmNot" style="background:#eaf6ee;color:#1b6e35">Siparişten düşüldü: ' + f.siparis.map(function (x) { return esc(x.musteri) + ' · ' + esc(x.kod) + ' ' + x.adet + (x.durum !== 'AÇIK' ? ' (' + esc(x.durum.toLocaleLowerCase('tr')) + ')' : ''); }).join(', ') + '</div>';
+    if (f.tur === 'ÇIKIŞ' && !(f.siparis && f.siparis.length) && /Sipariş:/.test(f.not || '') && yetkiVar('siparis_duzenle'))
+      h += '<div class="fmNot" style="background:#fff7e0;color:#7a5200">⚠ Bu çıkış siparişe bağlı görünüyor ama siparişten düşülmemiş. <button class="btn" style="width:auto;padding:6px 12px;margin-left:6px;font-size:13px" onclick="fisSipariseIsle(\'' + esc(f.no) + '\')">Siparişe işle</button></div>';
     h += '<div class="fmDug"><button class="btn ikincil" onclick="fisYazdir()">Yazdır</button><button class="btn ikincil" onclick="fisExcel()">Excel</button>' +
       '<button class="btn ikincil" onclick="fisKapat();fisFiltreIlk(\'' + esc(f.no) + '\')">Raporda Göster</button>' +
       (yetkiVar('sil') ? '<button class="btn kirmizi" onclick="fisSilModal()">Fişi Sil</button>' : '') + '</div>' +
@@ -4515,6 +4517,13 @@
         f.kalemler.map(function (k) { return [f.no, f.tarih, f.tur, f.kaynak, f.hedef, k.kod, k.ad, k.adet, f.okutan, f.musteri, f.not]; }), [11, 16, 10, 12, 12, 18, 30, 7, 16, 18, 24]);
       XLSX.writeFile(wb, 'Fis_' + f.no + '.xlsx');
     });
+  }
+  function fisSipariseIsle(no) {
+    if (!confirm(no + ' fişindeki adetler müşterinin açık siparişlerinden (en eski tarihliden başlayarak) düşülsün mü?')) return;
+    api('POST', { pin: durum.pin, islem: 'fisSipariseIsle', fis: no }).then(function (j) {
+      var t = j.sonuc.sonuc.map(function (x) { return x.kod + ': ' + x.dusulen + ' düşüldü' + (x.fazla ? ' (' + x.fazla + ' siparişte yok)' : ''); }).join('\n');
+      alert(j.sonuc.musteri + ' siparişine işlendi:\n' + t); spAcikZaman = 0; if (typeof spZaman !== 'undefined') spZaman = 0; fisAc(no);
+    }).catch(function (e) { alert('İşlenemedi: ' + e.message); });
   }
   function fisSilModal() {
     var f = fmVeri; if (!f) return;
@@ -8489,7 +8498,7 @@
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
 </style>
 <script>
-  var UYG_SURUM = '20261223150301';
+  var UYG_SURUM = '20261224084230';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
