@@ -1808,10 +1808,11 @@
       pin: durum.pin, tur: durum.mod, kaynak: durum.kaynak, hedef: durum.hedef,
       okutan: durum.okutan.trim(), not: durum.not.trim(), musteri: (ayrilanaGiris() || ayrilandanCikis()) ? (durum.musteri || '').trim() : '',
       kimden: iadeGirisi() ? (durum.musteri || '').trim() : '',
-      siparisMusteri: durum.mod === 'ÇIKIŞ' ? (durum.siparisMusteri || '') : '',
+      siparisMusteri: durum.mod === 'ÇIKIŞ' ? (durum.siparisMusteri || '') : '', siparisDisiOnay: !!durum._spDisiOnay,
       paletler: durum.mod === 'ÇIKIŞ' ? (durum.paletler || []) : [],
       satirlar: durum.liste.map(function (s) { return { kod: s.kod, barkod: s.barkod, adet: s.adet }; })
     }).then(function (j) {
+      durum._spDisiOnay = false;
       var r = j.sonuc;
       if (iadeGirisi()) { // yeni yazılan kimden / arıza sonraki girişlerde öneri olarak çıksın
         if (iadeOneri.kimden.indexOf(durum.musteri.trim()) < 0) iadeOneri.kimden.push(durum.musteri.trim());
@@ -1836,7 +1837,14 @@
         ss.className = 'mesaj bilgi';
       } else ss.className = 'mesaj bilgi gizli';
     }).catch(function (e) {
-      listeyiCiz();
+      listeyiCiz(); durum._spDisiOnay = false;
+      var sd = /^SIPARIS_DISI\|([^|]*)\|([\s\S]*)$/.exec(e.message || '');
+      if (sd) {
+        b.disabled = false; b.textContent = 'Kaydet';
+        if (confirm('⚠ Bu ürünler ' + sd[1] + ' siparişinde yok / sipariş adedinden fazla:\n\n' + sd[2] + '\n\nYine de çıkış yapılsın mı? (Siparişte olmayan adetler siparişten düşmez.)')) { durum._spDisiOnay = true; kaydet(); }
+        else mesaj('Kaydedilmedi: siparişte olmayan ürünleri listeden çıkarın ya da doğru müşteriyi seçin.', 'hata');
+        return;
+      }
       mesaj('KAYDEDİLEMEDİ: ' + e.message + ' — Liste silinmedi, tekrar deneyin.', 'hata');
     });
   }
@@ -3572,7 +3580,7 @@
   });
   function spCikisMesaj(r) {
     var d = el('mesaj');
-    if (r.siparisHata) { d.textContent += ' (Sipariş düşülemedi: ' + r.siparisHata + ')'; return; }
+    if (r.siparisHata) { d.textContent += ' ⚠ Sipariş düşülemedi' + (r.siparisKuyruk ? ' — program birazdan yeniden deneyecek.' : ': ' + r.siparisHata); alert('⚠ Çıkış kaydedildi ama siparişten düşülemedi.\n' + r.siparisHata + (r.siparisKuyruk ? '\n\nProgram kısa süre içinde yeniden deneyecek. Olmazsa fişi açıp "Siparişe işle"ye basın.' : '')); return; }
     var p = (r.siparis || []).map(function (x) { return x.kod + ' ' + x.dusulen + (x.kapanan ? ' (tamamlandı)' : '') + (x.fazla ? ' · ' + x.fazla + ' adet siparişte yoktu' : ''); });
     if (p.length) d.textContent += ' Siparişten düşüldü: ' + p.join(', ') + '.';
   }
@@ -8498,7 +8506,7 @@
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
 </style>
 <script>
-  var UYG_SURUM = '20261224084230';
+  var UYG_SURUM = '20261224105441';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
