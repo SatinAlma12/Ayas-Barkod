@@ -1011,6 +1011,7 @@
     <label class="spSecim"><input type="checkbox" id="spSorun" onchange="spCiz()"> Sadece ayrılanı stoktan fazla olan ürünler</label>
     <div id="spOzet"></div>
     <div id="spToplam" class="spToplam"></div>
+    <div id="spSecBar" class="spSecBar gizli"></div>
     <div id="spListe"><div class="bos">Yükleniyor…</div></div>
     <details id="ihMusteriKutu" class="ihMusteri gizli"><summary>Müşteri – Ülke Eşleştirme</summary>
       <div style="font-size:12px;color:#6b7488;margin:6px 0 8px">Ülke verilen müşterinin siparişleri İhracat bölümüne, ülkesi boş olanınki Siparişler bölümüne düşer.</div>
@@ -3419,6 +3420,42 @@
     // Paletteki mal zaten stoktan (kullanılabilir) düşük: paletlenen kısım ayrılan/bekleyen hesabına ikinci kez girmez
     return sira.map(function (k) { var x = g[k]; x.palet = x.palet || 0; var an = x.ayrNet || 0, bn = x.bekNet || 0; x.serbest = x.stok - an; x.eksik = Math.max(0, bn - x.stok); x.ayrilmamis = bn - an; return x; });
   }
+  // Toplu seçim: satır başındaki kutular + "Tümünü seç" (görünen satırlar) → Kapat / İptal et / Aç
+  var spSecili = {};
+  function spSecimVar() { return yetkiVar('siparis_duzenle'); }
+  function spGorunenNolar() { return Array.prototype.map.call(document.querySelectorAll('#spListe .spSec'), function (c) { return c.getAttribute('data-no'); }); }
+  function spSecBarCiz() {
+    var b = el('spSecBar'); if (!b) return;
+    if (!spSecimVar()) { b.classList.add('gizli'); return; }
+    setTimeout(function () {
+      var gor = spGorunenNolar(), n = Object.keys(spSecili).length, hepsi = gor.length && gor.every(function (x) { return spSecili[x]; });
+      var kapali = el('spDurumSec').value === 'kapali';
+      b.innerHTML = '<label class="spTumSec"><input type="checkbox" id="spTumSec"' + (hepsi ? ' checked' : '') + '> Tümünü seç <small>(görünen ' + gor.length + ')</small></label>' +
+        (n ? '<span class="spSecSay">' + n + ' seçili</span>' +
+          (kapali ? '<button class="btn ikincil" onclick="spTopluDurum(\'ac\')">↺ Yeniden aç</button>' :
+            '<button class="btn ikincil" onclick="spTopluDurum(\'kapat\')">✓ Kapat</button><button class="btn ikincil spKirmizi" onclick="spTopluDurum(\'iptal\')">🗑 Sil (iptal)</button>') +
+          '<button class="btn ikincil" onclick="spSecili={};spCiz()">Seçimi kaldır</button>' : '<span class="spSecIpucu">Satır başındaki kutularla seçin</span>');
+      b.classList.toggle('gizli', !gor.length);
+      el('spTumSec').onchange = function () { var c = this.checked; spGorunenNolar().forEach(function (x) { if (c) spSecili[x] = 1; else delete spSecili[x]; }); spCiz(); };
+    }, 0);
+  }
+  document.addEventListener('change', function (e) {
+    var c = e.target; if (!c.classList || !c.classList.contains('spSec')) return;
+    var no = c.getAttribute('data-no'); if (c.checked) spSecili[no] = 1; else delete spSecili[no];
+    spSecBarCiz();
+  });
+  function spTopluDurum(d) {
+    var nos = Object.keys(spSecili); if (!nos.length) return;
+    var ad = { kapat: 'KAPATILSIN', iptal: 'SİLİNSİN (iptal edilsin)', ac: 'YENİDEN AÇILSIN' }[d];
+    var mus = {}; (spVeri.satirlar || []).forEach(function (x) { if (spSecili[x.no]) mus[x.musteri] = (mus[x.musteri] || 0) + 1; });
+    var ozet = Object.keys(mus).slice(0, 8).map(function (m) { return '• ' + m + ': ' + mus[m] + ' satır'; }).join('\n') + (Object.keys(mus).length > 8 ? '\n…' : '');
+    if (!confirm(nos.length + ' sipariş satırı ' + ad + ' mı?\n\n' + ozet + (d === 'iptal' ? '\n\nİptal edilen siparişler "Kapalı / Tümü" listesinde görünmeye devam eder, gerekirse yeniden açılabilir. Ayrılan adetler sıfırlanır.' : ''))) return;
+    el('spOzet').innerHTML = '<b style="color:#1f55d6">İşleniyor…</b>';
+    api('POST', { pin: durum.pin, islem: 'siparisDurumToplu', nos: nos, durum: d }).then(function (j) {
+      spSecili = {}; spAcikZaman = 0; spYukle();
+      alert(j.sonuc.degisen + ' sipariş satırı güncellendi ✓');
+    }).catch(function (e) { alert('Yapılamadı: ' + e.message); spCiz(); });
+  }
   function spFiltreTemizle() { ['spAra', 'spUrunF', 'spFirmaF', 'spTipF', 'spBas', 'spBit'].forEach(function (i) { el(i).value = ''; }); el('spSorun').checked = false; spCiz(); }
   function spSecenek(id, bos, liste) {
     var s = el(id), v = s.value;
@@ -3457,7 +3494,7 @@
       html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
         cip('Stok', spSayi(g.stok)) + cip('Kalan sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
-        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:30px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s" title="Kalan (sevk edilmemiş) adet · sevk varsa yanında sipariş edilen toplam">Kalan</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Bu ürünün açık siparişlerinde ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
+        '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s" title="Kalan (sevk edilmemiş) adet · sevk varsa yanında sipariş edilen toplam">Kalan</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Bu ürünün açık siparişlerinde ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
         satirlar.map(function (x, sx) {
           var acik = x.durum === 'AÇIK', kalan = Math.max(0, x.adet - x.sevk - x.ayrilan);
           // Toplam ayrılan: ürünün açık siparişlerindeki ayrılanların toplamı, yalnız ilk satırda bir kez
@@ -3465,7 +3502,7 @@
           var ayrTop = g.satirlar.reduce(function (t, y) { return t + (y.durum === 'AÇIK' ? Number(y.ayrilan) || 0 : 0); }, 0);  // ürün bazlı: filtreden bağımsız tüm siparişler
           if (sx === 0) { window.spAyrDetay = window.spAyrDetay || {}; window.spAyrDetay[g.kod] = { kod: g.kod, ad: g.ad, stok: g.stok, l: g.satirlar.filter(function (y) { return y.durum === 'AÇIK'; }) }; }
           var btn = !duz ? '' : (acik ? '<button class="spDuz" onclick="spFormAc(\'' + esc(x.no) + '\')">Düzenle</button>' : '<button class="spDuz" onclick="spDurumDegis(\'' + esc(x.no) + '\',\'ac\')">Aç</button>');
-          return '<tr class="' + (acik ? '' : 'kapali') + '"' + '' + '><td class="sira">' + (acik ? sira[x.no] + '.' : '') + '</td><td><b>' + '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>' + '</b>' + (x.ulke ? ' <small class="ihUlkeEt">' + esc(x.ulke) + '</small>' : '') + (acik ? '' : ' <small>(' + esc(x.durum.toLocaleLowerCase('tr')) + ')</small>') + '</td><td>' + spTarihYaz(x.tarih) +
+          return '<tr class="' + (acik ? '' : 'kapali') + '"' + '' + '><td class="sira">' + (spSecimVar() ? '<input type="checkbox" class="spSec" data-no="' + esc(x.no) + '"' + (spSecili[x.no] ? ' checked' : '') + '>' : '') + (acik ? sira[x.no] + '.' : '') + '</td><td><b>' + '<span class="mkLink" data-m="' + esc(x.musteri) + '">' + esc(x.musteri) + '</span>' + '</b>' + (x.ulke ? ' <small class="ihUlkeEt">' + esc(x.ulke) + '</small>' : '') + (acik ? '' : ' <small>(' + esc(x.durum.toLocaleLowerCase('tr')) + ')</small>') + '</td><td>' + spTarihYaz(x.tarih) +
             '</td><td class="s">' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'adet\')">' + spKalanYaz(x) + '</span>' : spKalanYaz(x)) + '</td><td class="s spStok">' + spSayi(g.stok) + '</td><td class="s"><b>' + (duz && acik ? '<span class="spHucre" title="Değiştirmek için tıklayın" onclick="spHucreDuz(this,\'' + esc(x.no) + '\',\'ayrilan\')">' + spSayi(x.ayrilan) + '</span>' : spSayi(x.ayrilan)) + '</b>' + (x.palet ? '<br><small style="color:#00796b">palette ' + spSayi(x.palet) + '</small>' : '') + '</td><td class="s spAyrTop' + (ayrTop === null ? ' bos' : ayrTop > g.stok ? ' asim' : '') + '">' + (ayrTop === null ? '' : '<span class="spAyrLink" title="Hangi müşteriye ne kadar ayrıldığını göster" data-k="' + esc(g.kod) + '" onclick="spAyrDetayAc(this.dataset.k)">' + spSayi(ayrTop) + '</span>') + '</td><td class="s">' + (x.sevk ? spSayi(x.sevk) : '—') +
             '</td><td class="spNot">' + esc(x.not) + '</td><td class="s">' + btn + '</td></tr>';
         }).join('') + '</tbody></table></div></div>');
@@ -3473,6 +3510,7 @@
     var filtreli = ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].some(function (i) { return el(i).value; }) || sorun;
     el('spOzet').innerHTML = (filtreli ? '<b>Filtre: ' + spSayi(gosterilen) + ' satır gösteriliyor</b> · ' : '') + (el('spDurumSec').value === 'kapali' ? spSayi(spVeri.satirlar.length) + ' kapalı sipariş (tamamlanan / iptal) · ' : el('spDurumSec').value === 'tumu' ? spSayi(spVeri.satirlar.length) + ' sipariş (' + spSayi(acikSay) + ' açık, ' + spSayi(spVeri.satirlar.length - acikSay) + ' kapalı) · ' : spSayi(acikSay) + ' açık sipariş · ') + spSayi(gruplar.length) + ' ürün' + (sorunlu ? ' · <b style="color:#a8221a">' + sorunlu + ' üründe ayrılan stoktan fazla</b>' : '') +
       ' · ' + (spMod === 'ihracat' ? 'Stok = İHRACAT + AL-SAT depoları (hazır paletteki hariç)' : 'Stok = BAYİ + AL-SAT depoları (hazır paletteki hariç)');
+    spSecBarCiz();
     el('spListe').innerHTML = html.join('') || '<div class="bos">' + (spVeri.satirlar.length ? 'Filtreye uyan sipariş yok.' : 'Henüz sipariş yok. "+ Yeni sipariş" ile ekleyin.') + '</div>';
   }
   function spUrunBul(t) {
@@ -8538,9 +8576,17 @@
   .spAlsatLink { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.6); }
   .spOrj { color: #8a93a6; font-weight: 500; font-size: 11px; }
   .okBarkod { font-family: ui-monospace, Menlo, Consolas, monospace; color: #2b5fb8 !important; letter-spacing: .3px; }
+  .spSecBar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f4f7fd; border: 1px solid #dbe3f2; border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+  .spSecBar .btn { width: auto; padding: 7px 12px; font-size: 13px; }
+  .spSecBar .spKirmizi { color: #c62828; }
+  .spTumSec { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 13px; }
+  .spTumSec input, td.sira .spSec { width: 16px; height: 16px; margin: 0 4px 0 0; vertical-align: middle; }
+  .spSecSay { font-weight: 700; color: #1f55d6; font-size: 13px; }
+  .spSecIpucu { font-size: 12px; color: #7a8296; }
+  .spTablo td.sira { white-space: nowrap; }
 </style>
 <script>
-  var UYG_SURUM = '20261225162119';
+  var UYG_SURUM = '20261225180809';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
