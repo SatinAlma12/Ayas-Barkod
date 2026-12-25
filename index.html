@@ -6908,7 +6908,7 @@
       '<button class="btn yesil" onclick="svAdim(\'rafa\')">✓ Teslim aldım</button>';
     if (d === 'DAĞITIM BEKLİYOR') return '<div class="bolumBaslik">Sıradaki adım: depoya dağıt (satış)</div>' +
       '<div class="svGorev"><b>📍 Dağıtılmamış</b> · depo teslim aldı<div class="svGorevUrun">' + k.urunler.map(function (u) { return u.adet + '× ' + esc(u.kod); }).join(', ') + ' · şu an <b>SERVİS DAĞITILMAMIŞ</b>\'ta</div></div>' + not +
-      '<div class="svDagitIzgara">' + ['E-TİCARET', 'BAYİ', 'İHRACAT', 'SHOWROOM'].map(function (y) {
+      '<div class="svDagitIzgara">' + ['E-TİCARET', 'BAYİ', 'İHRACAT', 'AL-SAT', 'SHOWROOM'].map(function (y) {
         return '<button class="btn' + (y === k.kanal ? '' : ' ikincil') + '" onclick="if(confirm(\'Ürün SERVİS DAĞITILMAMIŞ → ' + y + ' deposuna aktarılacak. Devam?\'))svAdim(\'dagit\',{hedef:\'' + y + '\'})">' + y + '</button>';
       }).join('') + '</div>';
     var h = svAdimPaneliSD(k);
@@ -8533,7 +8533,7 @@
   .spOrj { color: #8a93a6; font-weight: 500; font-size: 11px; }
 </style>
 <script>
-  var UYG_SURUM = '20261224181245';
+  var UYG_SURUM = '20261225110546';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
