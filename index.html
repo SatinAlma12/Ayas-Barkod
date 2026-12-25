@@ -1767,7 +1767,10 @@
         if (s.adet > ma) { uyari += '<span class="uyari">⚠ ' + esc(durum.musteri) + ' için ayrılan: ' + ma + '</span>'; uyariVar = true; }
       }
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td class="ad">' + esc(s.ad) + '<small>' + esc(s.kod) + ' · ' + esc(bilgi) + '</small>' + uyari + '</td>' +
+      // Barkod: okutulan barkod; kodla eklendiyse ürünün kayıtlı barkod(lar)ı
+      var ub = (bul(s.kod) || {}).barkodlar || [], okb = s.barkod && normal(s.barkod) !== normal(s.kod) ? s.barkod : '';
+      var bkMetin = okb ? okb + (ub.length > 1 ? ' (ürünün ' + ub.length + ' barkodu var)' : '') : (ub.length ? ub.join(' · ') : 'barkod tanımlı değil');
+      tr.innerHTML = '<td class="ad">' + esc(s.ad) + '<small>' + esc(s.kod) + ' · ' + esc(bilgi) + '</small><small class="okBarkod">▮▯ ' + esc(bkMetin) + '</small>' + uyari + '</td>' +
         '<td class="adet"><input type="number" min="' + (sayim ? 0 : 1) + '" step="1" inputmode="numeric" value="' + s.adet + '" onchange="adetDegis(' + i + ', this.value)"></td>' +
         '<td class="sil"><button onclick="satirSil(' + i + ')">✕</button></td>';
       tb.appendChild(tr);
@@ -8534,9 +8537,10 @@
   .rgAltBas { width: 100%; font-size: 12px; font-weight: 700; color: #5b6475; }
   .spAlsatLink { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.6); }
   .spOrj { color: #8a93a6; font-weight: 500; font-size: 11px; }
+  .okBarkod { font-family: ui-monospace, Menlo, Consolas, monospace; color: #2b5fb8 !important; letter-spacing: .3px; }
 </style>
 <script>
-  var UYG_SURUM = '20261225160314';
+  var UYG_SURUM = '20261225162119';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
