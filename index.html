@@ -825,6 +825,10 @@
       <div class="sonBaslik"><b>Depolardaki stok</b><span id="pDepoTop" class="dpTop"></span></div>
       <div id="pDepoListe"><div class="bos">Yükleniyor…</div></div>
     </div>
+    <div class="kart depoKart" id="pBos">
+      <div class="sonBaslik"><b>Boştaki stok</b><span id="pBosTop" class="dpTop"></span></div>
+      <div id="pBosIc"><div class="bos">Yükleniyor…</div></div>
+    </div>
     <div class="kart depoKart" id="pServis">
       <div class="sonBaslik"><b>Arıza / iade</b><a href="#" onclick="servisAc();return false;" style="color:#1f55d6;font-weight:700;text-decoration:none;font-size:14px">Tümü ›</a></div>
       <div id="pServisIc"><div class="bos">Yükleniyor…</div></div>
@@ -4774,7 +4778,8 @@
       }).join('') + (l.length > 6 ? '<div class="dpIpucu">+' + (l.length - 6) + ' kayıt daha — Tümü</div>' : '') : '<div class="bos">Açık arıza / iade kaydı yok.</div>') +
       '<div class="dpIpucu">Arızalı / iade ürünler müşteri malıdır; stoğa ve giriş sayısına girmez. Onaylanınca "stoğa al" ile depoya GİRİŞ olur.</div>';
   }
-  el('pSon').parentNode.insertBefore(el('pServis'), el('pSon'));   // sağ sütunda Depolardaki Stok ile Son İşlemler arasına
+  el('pSon').parentNode.insertBefore(el('pServis'), el('pSon'));
+  el('pSon').parentNode.insertBefore(el('pBos'), el('pServis'));   // Depolardaki Stok'un hemen altına   // sağ sütunda Depolardaki Stok ile Son İşlemler arasına
   var panelCizSv = panelCiz;
   panelCiz = function () { panelCizSv.apply(this, arguments); try { svAnaCiz(); } catch (e) { console.log(e); } };
 </script>
@@ -7966,6 +7971,76 @@
   }
 </script>
 <script>
+  /* ===== Ana sayfa: Boştaki stok (açık siparişlerin dışında kalan) + toplu transfer ===== */
+  // Boşta = (BAYİ + İHRACAT + AL-SAT stoğu) − tüm açık siparişlerin kalanı (yurt içi + ihracat). ÖZEL İMALAT hariç: o mallar özel imalat talebine bağlı
+  var BOS_YERLER = ['BAYİ', 'İHRACAT', 'AL-SAT'], bosSecili = {}, bosTum = false, bosYerF = '';
+  function bosHesap() {
+    var talep = {};
+    Object.keys(siparisAcik || {}).forEach(function (m) { var o = siparisAcik[m] || {}; Object.keys(o).forEach(function (k) { talep[k] = (talep[k] || 0) + (Number(o[k]) || 0); }); });
+    var satir = [];
+    Object.keys(stok || {}).forEach(function (k) {
+      if (typeof standMi === 'function' && standMi(k)) return;
+      var st = stok[k] || {}, top = BOS_YERLER.reduce(function (t, y) { return t + (Number(st[y]) || 0); }, 0);
+      var bos = top - (talep[k] || 0); if (top <= 0 || bos <= 0) return;
+      var kalan = bos, u = bul(k) || {};
+      // boşta adet, stoğu en çok olan depodan başlayarak depolara dağıtılır
+      BOS_YERLER.slice().sort(function (a, b) { return (Number(st[b]) || 0) - (Number(st[a]) || 0); }).forEach(function (y) {
+        var a = Math.min(Number(st[y]) || 0, kalan); if (a <= 0) return; kalan -= a;
+        satir.push({ id: k + '|' + y, kod: k, ad: u.ad || '', yer: y, adet: a, stok: top, talep: talep[k] || 0, yok: !(talep[k] > 0) });
+      });
+    });
+    return satir.sort(function (a, b) { return b.adet - a.adet || a.kod.localeCompare(b.kod, 'tr'); });
+  }
+  function bosCiz() {
+    var ic = el('pBosIc'); if (!ic) return;
+    var l = bosHesap(), gor = l.filter(function (x) { return !bosYerF || x.yer === bosYerF; });
+    var topAdet = l.reduce(function (t, x) { return t + x.adet; }, 0), urunSay = {}; l.forEach(function (x) { urunSay[x.kod] = 1; });
+    el('pBosTop').textContent = spSayi(topAdet) + ' adet · ' + Object.keys(urunSay).length + ' ürün';
+    var yetki = utYetki(), LIM = 8, liste = bosTum ? gor : gor.slice(0, LIM);
+    Object.keys(bosSecili).forEach(function (id) { if (!gor.some(function (x) { return x.id === id; })) delete bosSecili[id]; });
+    var n = Object.keys(bosSecili).length;
+    var cip = function (y, t) { var sy = y ? l.filter(function (x) { return x.yer === y; }).reduce(function (a, x) { return a + x.adet; }, 0) : topAdet; return '<button class="bosCip' + (bosYerF === y ? ' on' : '') + '" onclick="bosYerF=\'' + y + '\';bosCiz()">' + esc(t) + ' <i>' + spSayi(sy) + '</i></button>'; };
+    ic.innerHTML = '<div class="dpIpucu" style="margin:0 0 6px">Açık siparişlerin (yurt içi + ihracat) dışında kalan stok. Seçip başka depoya aktarabilirsiniz.</div>' +
+      '<div class="bosCipler">' + cip('', 'Tümü') + BOS_YERLER.map(function (y) { return cip(y, y); }).join('') + '</div>' +
+      (gor.length ? (yetki ? '<label class="bosTumSec"><input type="checkbox" id="bosTumSec"' + (gor.every(function (x) { return bosSecili[x.id]; }) ? ' checked' : '') + '> Tümünü seç <small>(' + gor.length + ')</small></label>' : '') +
+        liste.map(function (x) {
+          return '<div class="bosSatir">' + (yetki ? '<input type="checkbox" class="bosSec" data-id="' + esc(x.id) + '"' + (bosSecili[x.id] ? ' checked' : '') + '>' : '') +
+            '<span class="u" data-urun="' + esc(x.kod) + '"><b>' + esc(x.kod) + '</b>' + (x.yok ? '<em class="bosEt">siparişi yok</em>' : '') + '<small>' + esc(x.ad) + ' · ' + esc(x.yer) + ' · stok ' + x.stok + ' · sipariş ' + x.talep + '</small></span>' +
+            '<b class="bosAdet">' + spSayi(x.adet) + '</b></div>';
+        }).join('') +
+        (gor.length > LIM ? '<button class="bosDaha" onclick="bosTum=!bosTum;bosCiz()">' + (bosTum ? 'Daha az ▴' : '+' + (gor.length - LIM) + ' ürün daha ▾') + '</button>' : '') +
+        (yetki && n ? '<div class="bosAksiyon"><b>' + n + ' seçili · ' + spSayi(gor.filter(function (x) { return bosSecili[x.id]; }).reduce(function (t, x) { return t + x.adet; }, 0)) + ' adet</b><select id="bosHedef"><option value="">Nereye?</option>' +
+          ['E-TİCARET', 'BAYİ', 'İHRACAT', 'AL-SAT', 'ÖZEL İMALAT', 'SHOWROOM'].map(function (y) { return '<option>' + y + '</option>'; }).join('') + '</select><button class="btn" onclick="bosTransfer()">Transfer et</button></div>' : '')
+      : '<div class="bos">Boşta stok yok — depodaki her şey bir siparişe ait.</div>');
+    var ts = el('bosTumSec'); if (ts) ts.onchange = function () { var c = this.checked; gor.forEach(function (x) { if (c) bosSecili[x.id] = 1; else delete bosSecili[x.id]; }); bosCiz(); };
+    Array.prototype.forEach.call(ic.querySelectorAll('.bosSec'), function (c) { c.onchange = function () { var id = c.getAttribute('data-id'); if (c.checked) bosSecili[id] = 1; else delete bosSecili[id]; bosCiz(); }; });
+    Array.prototype.forEach.call(ic.querySelectorAll('.bosSatir .u'), function (u) { u.onclick = function () { urunKartAc(u.getAttribute('data-urun')); }; });
+  }
+  function bosTransfer() {
+    var h = el('bosHedef').value; if (!h) { alert('Nereye aktarılacağını seçin.'); return; }
+    var sec = bosHesap().filter(function (x) { return bosSecili[x.id] && x.yer !== h; });
+    if (!sec.length) { alert('Seçilenlerin hepsi zaten ' + h + ' deposunda.'); return; }
+    var grup = {}; sec.forEach(function (x) { (grup[x.yer] = grup[x.yer] || []).push(x); });
+    var ozet = Object.keys(grup).map(function (y) { return y + ' → ' + h + ': ' + grup[y].length + ' ürün, ' + grup[y].reduce(function (t, x) { return t + x.adet; }, 0) + ' adet'; }).join('\n');
+    if (!confirm('Boştaki stok aktarılsın mı?\n\n' + ozet + '\n\nHer kaynak depo için ayrı bir transfer fişi kesilir.')) return;
+    var b = document.querySelector('.bosAksiyon .btn'); if (b) { b.disabled = true; b.textContent = 'Aktarılıyor…'; }
+    var fisler = [], sira = Object.keys(grup);
+    var sonraki = function () {
+      if (!sira.length) {
+        bosSecili = {}; alert('Aktarıldı ✓ ' + fisler.join(', ')); panelZaman = 0; panelYukle(true); return;
+      }
+      var y = sira.shift();
+      api('POST', { pin: durum.pin, tur: 'TRANSFER', kaynak: y, hedef: h, okutan: (durum.ben && durum.ben.ad) || '', not: 'Boştaki stok transferi', musteri: '', kimden: '', siparisMusteri: '', paletler: [],
+        satirlar: grup[y].map(function (x) { return { kod: x.kod, barkod: '', adet: x.adet }; }) })
+        .then(function (j) { stok = j.sonuc.stok || stok; fisler.push(j.sonuc.fisNo + ' (' + y + ')'); sonraki(); })
+        .catch(function (e) { alert((fisler.length ? 'Yapılanlar: ' + fisler.join(', ') + '\n' : '') + y + ' aktarılamadı: ' + e.message); bosCiz(); panelZaman = 0; panelYukle(true); });
+    };
+    sonraki();
+  }
+  var panelCizBos = panelCiz;
+  panelCiz = function () { panelCizBos.apply(this, arguments); try { bosCiz(); } catch (e) { console.log(e); } };
+</script>
+<script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
   var BH_KUCUK = { 've': 1, 'ile': 1, 'veya': 1, 'ya': 1, 'da': 1, 'de': 1 };
   function bbHarf(t) {
@@ -8584,9 +8659,24 @@
   .spSecSay { font-weight: 700; color: #1f55d6; font-size: 13px; }
   .spSecIpucu { font-size: 12px; color: #7a8296; }
   .spTablo td.sira { white-space: nowrap; }
+  .bosCipler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .bosCip { border: 1px solid #d5dcea; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: #3b4a66; cursor: pointer; }
+  .bosCip i { font-style: normal; color: #7a8296; font-weight: 500; }
+  .bosCip.on { background: #1f55d6; border-color: #1f55d6; color: #fff; } .bosCip.on i { color: #cfdcff; }
+  .bosTumSec { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; color: #3b4a66; margin: 4px 0; }
+  .bosTumSec input, .bosSec { width: 16px; height: 16px; margin: 0; flex: none; }
+  .bosSatir { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid #eef1f6; }
+  .bosSatir .u { flex: 1; min-width: 0; cursor: pointer; font-size: 13px; }
+  .bosSatir .u small { display: block; color: #7a8296; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bosEt { font-style: normal; font-size: 10.5px; background: #e8f5ec; color: #1f7a3a; border-radius: 6px; padding: 1px 6px; margin-left: 6px; font-weight: 700; }
+  .bosAdet { font-size: 15px; color: #1f7a3a; }
+  .bosDaha { width: 100%; border: 1px dashed #c9d3e6; background: #f6f8fc; color: #1f55d6; border-radius: 8px; padding: 6px; font-weight: 600; margin-top: 6px; cursor: pointer; }
+  .bosAksiyon { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #eef4ff; border: 1px solid #cfdcff; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .bosAksiyon select { width: auto; flex: 1; min-width: 120px; padding: 6px 8px; }
+  .bosAksiyon .btn { width: auto; padding: 7px 14px; }
 </style>
 <script>
-  var UYG_SURUM = '20261225180809';
+  var UYG_SURUM = '20261225182532';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
