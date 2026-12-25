@@ -1003,6 +1003,7 @@
     <div class="spFiltre2">
       <div><label>Ürün</label><select id="spUrunF" onchange="spCiz()"><option value="">Tüm ürünler</option></select></div>
       <div><label>Firma</label><select id="spFirmaF" onchange="spCiz()"><option value="">Tüm firmalar</option></select></div>
+      <div><label>Ürün tipi</label><select id="spTipF" onchange="spCiz()"><option value="">Tümü</option><option value="std">Standart</option><option value="als">Al-Sat</option></select></div>
       <div><label>Sipariş tarihi (başlangıç)</label><input type="date" id="spBas" onchange="spCiz()"></div>
       <div><label>Sipariş tarihi (bitiş)</label><input type="date" id="spBit" onchange="spCiz()"></div>
       <div class="spTemizle"><button class="btn ikincil" onclick="spFiltreTemizle()">Filtreyi temizle</button></div>
@@ -3415,7 +3416,7 @@
     // Paletteki mal zaten stoktan (kullanılabilir) düşük: paletlenen kısım ayrılan/bekleyen hesabına ikinci kez girmez
     return sira.map(function (k) { var x = g[k]; x.palet = x.palet || 0; var an = x.ayrNet || 0, bn = x.bekNet || 0; x.serbest = x.stok - an; x.eksik = Math.max(0, bn - x.stok); x.ayrilmamis = bn - an; return x; });
   }
-  function spFiltreTemizle() { ['spAra', 'spUrunF', 'spFirmaF', 'spBas', 'spBit'].forEach(function (i) { el(i).value = ''; }); el('spSorun').checked = false; spCiz(); }
+  function spFiltreTemizle() { ['spAra', 'spUrunF', 'spFirmaF', 'spTipF', 'spBas', 'spBit'].forEach(function (i) { el(i).value = ''; }); el('spSorun').checked = false; spCiz(); }
   function spSecenek(id, bos, liste) {
     var s = el(id), v = s.value;
     s.innerHTML = '<option value="">' + bos + '</option>' + liste.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('');
@@ -3427,6 +3428,8 @@
     var ara = el('spAra').value.trim().toLocaleUpperCase('tr');
     if (u && g.kod !== u) return false;
     if (f && x.musteri !== f) return false;
+    var tp = el('spTipF') ? el('spTipF').value : '';
+    if (tp) { var al = (spVeri.alsatKodlar || []).indexOf(g.kod) >= 0; if ((tp === 'als') !== al) return false; }
     if (b && !(x.tarih && x.tarih >= b)) return false;
     if (t && !(x.tarih && x.tarih <= t)) return false;
     return !ara || (g.kod + ' ' + g.ad + ' ' + x.musteri + ' ' + x.not + ' ' + x.no).toLocaleUpperCase('tr').indexOf(ara) >= 0;
@@ -5044,7 +5047,7 @@
     var tk = function (c, b, v, alt) { return '<div class="spTk ' + (c || '') + '"><span>' + b + '</span><b>' + v + '</b><small>' + alt + '</small></div>'; };
     if (!t.satir) { kutu.innerHTML = ''; return; }
     kutu.innerHTML = '<div class="spTopSatir"><span>' + (kapaliMod ? 'Toplam kapalı sipariş adedi' : 'Toplam sipariş adedi') + (filtreli ? ' <small>(filtreye göre)</small>' : '') + '</span><b>' + spSayi(kapaliMod ? t.adet : t.kalan) + ' adet</b>' +
-      (spVeri.alsatKodlar ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr">' + (spMod === 'ihracat' ? 'İHRACAT' : 'STANDART') + ' <b>' + spSayi(tp - a) + '</b><i>·</i><span class="spAlsatLink" onclick="spAlsatDokum()" title="Hangi ürünler al-sat sayılıyor?">AL-SAT <b>' + spSayi(a) + '</b></span></span>'; })() : '') +
+      (spVeri.alsatKodlar ? (function () { var tp = kapaliMod ? t.adet : t.kalan, a = kapaliMod ? t.alsatA : t.alsatK; return '<span class="spTopAyr"><span class="spAlsatLink" onclick="el(\'spTipF\').value=el(\'spTipF\').value===\'std\'?\'\':\'std\';spCiz()" title="Sadece standart ürünleri göster">' + (spMod === 'ihracat' ? 'İHRACAT' : 'STANDART') + '</span> <b>' + spSayi(tp - a) + '</b><i>·</i><span class="spAlsatLink" onclick="spAlsatDokum()" title="Hangi ürünler al-sat sayılıyor?">AL-SAT <b>' + spSayi(a) + '</b></span></span>'; })() : '') +
       '<em>' + spSayi(kapaliMod ? t.satir : t.acik) + ' sipariş · ' + (spMod === 'ihracat' && Object.keys(ulk).length ? spSayi(Object.keys(ulk).length) + ' ülke · ' : '') + spSayi(musSay) + ' müşteri · ' + spSayi(t.urun) + ' ürün</em></div>';
   }
   var spCizToplam_ = spCiz;
@@ -8533,7 +8536,7 @@
   .spOrj { color: #8a93a6; font-weight: 500; font-size: 11px; }
 </style>
 <script>
-  var UYG_SURUM = '20261225110546';
+  var UYG_SURUM = '20261225160314';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
