@@ -907,6 +907,7 @@
       </div>
       <div class="filtre" style="margin-top:6px"><label><input type="checkbox" id="svKapali" onchange="svYukle()"> Kapananları da göster (son 90 gün)</label></div>
       <div id="svTurFiltre" class="svCipler"></div>
+      <div id="svKanalFiltre" class="svCipler svKanalCip"></div>
       <div id="svBilgi" style="font-size:12px;color:#5b6475;margin:4px 0"></div>
       <div id="svSecim" class="mesaj bilgi gizli"></div>
       <div id="svListeIc"></div>
@@ -2400,6 +2401,7 @@
     var ara = el('svAra').value.trim().toLocaleUpperCase('tr');
     var urunKodlar = bulHepsi(ara).map(function (u) { return u.kod; });
     var l = svKayitlar.filter(function (k) {
+      if (svKanalF && (k.kanal || 'BELİRTİLMEMİŞ') !== svKanalF) return false;
       if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF === 'BITEN') { if (k.durum !== 'KAPANDI') return false; } else if (svTurF === 'DAGIT') { if (k.durum !== 'DAĞITIM BEKLİYOR') return false; } else if (svTurF === 'ONAY') { if (k.durum !== 'MÜŞTERİ ONAYI BEKLİYOR') return false; } else if (svTurF && (k.tur !== svTurF || !svIslemde(k))) return false;
       if (!ara) return true;
       if (urunKodlar.length && k.urunler.some(function (u) { return urunKodlar.indexOf(u.kod) >= 0; })) return true;
@@ -2413,7 +2415,7 @@
     var acik = svKayitlar.filter(function (k) { return k.durum !== 'KAPANDI'; });
     var gecen = acik.filter(function (k) { return svSure(k).sinif === 'gecti'; }).length;
     el('svBilgi').innerHTML = acik.length + ' açık kayıt' + (gecen ? ' · <b style="color:#d93025">' + gecen + ' tanesinin süresi geçti</b>' : '');
-    svTurCiz(); el('svListeIc').innerHTML = l.map(svSatirHtml).join('') || '<div class="bos">' + (ara ? 'Aramaya uyan kayıt yok.' : svTurF === 'BITEN' ? 'Son 90 günde işlemi biten kayıt yok.' : 'Açık servis kaydı yok.') + '</div>';
+    svTurCiz(); svKanalCiz(); el('svListeIc').innerHTML = l.map(svSatirHtml).join('') || '<div class="bos">' + (ara ? 'Aramaya uyan kayıt yok.' : svTurF === 'BITEN' ? 'Son 90 günde işlemi biten kayıt yok.' : 'Açık servis kaydı yok.') + '</div>';
   }
 
   // ---- Barkodla kayıt bulma ----
@@ -5188,7 +5190,28 @@
     el('svFirma').placeholder = v === 'AMBAR' ? 'Ambar / nakliye firması adı' : 'Örn. Aras, Yurtiçi, MNG';
     if (var_) setTimeout(function () { el('svFirma').focus(); }, 30);
   }
-  var svTurF = '';
+  var svTurF = '', svKanalF = '';
+  // Kanal (depo) filtresi: E-TİCARET / BAYİ / İHRACAT … — sayılar seçili sekmeye göre
+  function svKanalCiz() {
+    var kut = el('svKanalFiltre'); if (!kut) return;
+    var kf = svKanalF; svKanalF = '';
+    var say = {}, top = 0;
+    svKayitlar.forEach(function (k) {
+      if (k.durum === 'KAPANDI' && svTurF !== 'BITEN' && !el('svKapali').checked) return;
+      if (svTurF && svTurF !== 'BITEN' && svTurF !== 'AKTAR' && svTurF !== 'DAGIT' && svTurF !== 'ONAY' && !(k.tur === svTurF && svIslemde(k))) return;
+      if (svTurF === 'BITEN' && k.durum !== 'KAPANDI') return;
+      if (svTurF === 'DAGIT' && k.durum !== 'DAĞITIM BEKLİYOR') return;
+      if (svTurF === 'ONAY' && k.durum !== 'MÜŞTERİ ONAYI BEKLİYOR') return;
+      if (svTurF === 'AKTAR' && SV_AKTAR_DURUM.indexOf(k.durum) < 0) return;
+      var c = k.kanal || 'BELİRTİLMEMİŞ'; say[c] = (say[c] || 0) + 1; top++;
+    });
+    svKanalF = kf;
+    var sira = ['E-TİCARET', 'BAYİ', 'İHRACAT', 'SHOWROOM'];
+    var ks = Object.keys(say).sort(function (a, b) { var x = sira.indexOf(a), y = sira.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a.localeCompare(b, 'tr'); });
+    if (svKanalF && !say[svKanalF]) ks.push(svKanalF);
+    kut.innerHTML = ks.length > 1 || svKanalF ? '<span class="svKanalEt">Kanal:</span><button class="svCip' + (!svKanalF ? ' secili' : '') + '" onclick="svKanalF=\'\';svListeCiz()">Tümü <i>' + top + '</i></button>' +
+      ks.map(function (c) { return '<button class="svCip' + (svKanalF === c ? ' secili' : '') + '" onclick="svKanalF=\'' + esc(c) + '\';svListeCiz()">' + esc(c) + ' <i>' + (say[c] || 0) + '</i></button>'; }).join('') : '';
+  }
   var SV_TUR_CIP = [['', 'Tümü'], ['AKTAR', '📦 Aktarım bekleyen'], ['DAGIT', '📍 Dağıtılmamış'], ['ONAY', '⏳ Müşteri onayı bekliyor'], ['ARIZA', 'Arıza'], ['İADE', 'İade'], ['DEĞİŞİM', 'Değişim'], ['TÜR SEÇİLECEK', 'Tür seçilecek'], ['BITEN', '✓ İşlemi bitenler']];
   function svTurCiz() {
     var say = { '': 0, BITEN: 0 }; svKayitlar.forEach(function (k) { if (k.durum === 'KAPANDI') say.BITEN++; if (k.durum === 'KAPANDI' && !el('svKapali').checked) return; say[''] ++; if (svIslemde(k)) say[k.tur] = (say[k.tur] || 0) + 1; if (SV_AKTAR_DURUM.indexOf(k.durum) >= 0) say.AKTAR = (say.AKTAR || 0) + 1; if (k.durum === 'DAĞITIM BEKLİYOR') say.DAGIT = (say.DAGIT || 0) + 1; if (k.durum === 'MÜŞTERİ ONAYI BEKLİYOR') say.ONAY = (say.ONAY || 0) + 1; });
@@ -8692,9 +8715,11 @@
   @media (max-width: 640px) { .spBas .spEtic { margin: 6px 0; flex-basis: 100%; } }
   .svTurDeg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #fff7e6; border: 1px solid #f1d49b; border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; color: #6a4a12; }
   .svTurDeg .btn { width: auto; padding: 5px 10px; font-size: 12.5px; }
+  .svKanalCip { margin-top: 6px; align-items: center; }
+  .svKanalEt { font-size: 12px; font-weight: 700; color: #6b7488; margin-right: 2px; }
 </style>
 <script>
-  var UYG_SURUM = '20261228135550';
+  var UYG_SURUM = '20261228152233';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
