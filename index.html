@@ -3426,6 +3426,13 @@
   }
   // Toplu seçim: satır başındaki kutular + "Tümünü seç" (görünen satırlar) → Kapat / İptal et / Aç
   var spSecili = {};
+  // Ürün başlığında: e-ticaretteki adı (son eşleşen SKU) + E-TİCARET deposu stoğu
+  function spEticHtml(kod) {
+    if (spMod === 'ihracat') return '';
+    var ad = (spVeri && spVeri.eticAd || {})[kod] || '', st = ((stok || {})[kod] || {})['E-TİCARET'] || 0;
+    if (!ad && !st) return '';
+    return '<div class="spEtic"><span class="et">E-TİCARET</span>' + (ad ? '<span class="ad" title="E-ticaret siparişlerindeki adı">' + esc(ad) + '</span>' : '') + '<span class="st">Stok <b>' + spSayi(st) + '</b></span></div>';
+  }
   function spSecimVar() { return yetkiVar('siparis_duzenle'); }
   function spGorunenNolar() { return Array.prototype.map.call(document.querySelectorAll('#spListe .spSec'), function (c) { return c.getAttribute('data-no'); }); }
   function spSecBarCiz() {
@@ -3495,7 +3502,7 @@
       var cip = function (t, v, c) { return '<span class="spCip ' + (c || '') + '">' + t + ' ' + v + '</span>'; };
       var sb = g.serbest < 0 ? cip('Fazla ayrılmış', spSayi(-g.serbest), 'kirmizi') : (g.serbest > 0 && g.ayrilmamis > 0 ? cip('Dağıtılabilir', spSayi(Math.min(g.serbest, g.ayrilmamis)), 'sari') : cip('Serbest', spSayi(g.serbest), 'yesil'));
       var sira = {}, n = 0; g.satirlar.forEach(function (x) { if (x.durum === 'AÇIK') sira[x.no] = ++n; });  // öncelik sırası filtreden bağımsız
-      html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div><div class="spCipler">' +
+      html.push('<div class="spGrup"><div class="spBas"><div><b>' + esc(g.kod) + '</b><small>' + esc(g.ad) + (g.kalan !== g.stok ? ' · depoda (palet dahil) ' + spSayi(g.kalan) : '') + '</small></div>' + spEticHtml(g.kod) + '<div class="spCipler">' +
         (el('spDurumSec').value === 'kapali' ? cip('Stok', spSayi(g.stok)) + cip('Kapalı sipariş', spSayi(satirlar.length)) :
         cip('Stok', spSayi(g.stok)) + cip('Kalan sipariş', spSayi(g.bekleyen)) + cip('Ayrılan', spSayi(g.ayrilan)) + (g.palet ? cip('Palette', spSayi(g.palet)) : '') + sb + (g.eksik > 0 ? cip('Eksik', spSayi(g.eksik), 'kirmizi') : '') + spGrupCip(g.kod)) + '</div></div>' +
         '<div class="spSarma"><table class="spTablo spHizali"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:6%"><col><col style="width:84px"></colgroup><thead><tr><th></th><th>Müşteri</th><th>Sipariş tarihi</th><th class="s" title="Kalan (sevk edilmemiş) adet · sevk varsa yanında sipariş edilen toplam">Kalan</th><th class="s">Stok</th><th class="s">Ayrılan</th><th class="s" title="Bu ürünün açık siparişlerinde ayrılanların toplamı">Toplam ayrılan</th><th class="s">Sevk</th><th>Not</th><th></th></tr></thead><tbody>' +
@@ -8674,9 +8681,14 @@
   .bosAksiyon { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #eef4ff; border: 1px solid #cfdcff; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
   .bosAksiyon select { width: auto; flex: 1; min-width: 120px; padding: 6px 8px; }
   .bosAksiyon .btn { width: auto; padding: 7px 14px; }
+  .spBas .spEtic { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0 12px; padding: 5px 10px; background: #fff7ec; border: 1px solid #f3d9b3; border-radius: 8px; font-size: 12.5px; color: #6a4a12; }
+  .spEtic .et { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; color: #b86b00; }
+  .spEtic .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .spEtic .st { white-space: nowrap; } .spEtic .st b { font-size: 14px; color: #8a4f00; }
+  @media (max-width: 640px) { .spBas .spEtic { margin: 6px 0; flex-basis: 100%; } }
 </style>
 <script>
-  var UYG_SURUM = '20261225182532';
+  var UYG_SURUM = '20261228135305';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
