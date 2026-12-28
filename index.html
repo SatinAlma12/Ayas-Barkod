@@ -2542,6 +2542,10 @@
       (k.aciklama ? '<div class="alt" style="font-size:12px;color:#5b6475">Açıklama: ' + esc(k.aciklama) + '</div>' : '') +
       (k.kaynakFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">↩ <b>' + esc(k.kaynakFormNo) + '</b> iade kaydından çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.kaynakFormNo) + '\')">iade kaydını aç</span></div>' : '') +
       (k.arizaFormNo ? '<div class="mesaj bilgi" style="display:block;margin-top:6px">→ <b>' + esc(k.arizaFormNo) + '</b> arıza kaydına çevrildi · <span class="fislink" onclick="svDetayAc(\'' + esc(k.arizaFormNo) + '\')">arıza kaydını aç</span></div>' : '') +
+      (['ARIZA', 'İADE', 'DEĞİŞİM'].indexOf(k.tur) >= 0 && k.durum === (k.tur === 'ARIZA' ? 'TEŞHİS BEKLİYOR' : 'MONTAJ KONTROLÜ BEKLİYOR') && (yetkiVar('sv_satis') || durum.ben && durum.ben.admin) ?
+        '<div class="svTurDeg">Tür: <b>' + esc({ 'ARIZA': 'Arıza', 'İADE': 'İade', 'DEĞİŞİM': 'Değişim' }[k.tur]) + '</b> · yanlış seçildiyse → ' + ['ARIZA', 'İADE', 'DEĞİŞİM'].filter(function (t) { return t !== k.tur; }).map(function (t) {
+          return '<button class="btn ikincil" onclick="if(confirm(\'' + esc(k.formNo) + ' kaydı ' + ({ 'ARIZA': 'ARIZA', 'İADE': 'İADE', 'DEĞİŞİM': 'DEĞİŞİM' }[t]) + ' olarak değiştirilsin mi?\\n\\nYeni form numarası verilir, ürünler ' + (t === 'ARIZA' ? 'ARIZALI' : 'İADE') + ' deposuna aktarılır, akış baştan başlar.\'))svAdim(\'turDegis\',{tur:\'' + t + '\'})">' + ({ 'ARIZA': '🔧 Arızaya çevir', 'İADE': '↩ İadeye çevir', 'DEĞİŞİM': '⇄ Değişime çevir' }[t]) + '</button>';
+        }).join('') + '</div>' : '') +
       '<div class="bolumBaslik">Ürünler</div>' + k.urunler.map(function (u, ui) {
         return '<div class="svUrun"><b>' + u.adet + '× ' + esc(u.kod) + '</b>' + (k.durum !== 'KAPANDI' && (yetkiVar('sv_kabul') || yetkiVar('sv_depo') || yetkiVar('duzelt')) ? ' <span class="fislink svKodDuz" onclick="svKodDuzelt(' + ui + ')">✏ kodu düzelt</span>' : '') + (u.seri ? ' · SN ' + esc(u.seri) : '') + '<div style="font-size:12px;color:#5b6475">' + esc(u.ad) + '</div><div class="musteri">' + (k.tur === 'ARIZA' ? 'Sorun' : k.tur === 'TÜR SEÇİLECEK' ? 'Sorun / sebep' : 'Sebep') + ': ' + esc(u.sorun) + '</div></div>';
       }).join('') +
@@ -8686,9 +8690,11 @@
   .spEtic .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .spEtic .st { white-space: nowrap; } .spEtic .st b { font-size: 14px; color: #8a4f00; }
   @media (max-width: 640px) { .spBas .spEtic { margin: 6px 0; flex-basis: 100%; } }
+  .svTurDeg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #fff7e6; border: 1px solid #f1d49b; border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; color: #6a4a12; }
+  .svTurDeg .btn { width: auto; padding: 5px 10px; font-size: 12.5px; }
 </style>
 <script>
-  var UYG_SURUM = '20261228135305';
+  var UYG_SURUM = '20261228135550';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
