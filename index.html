@@ -1238,6 +1238,7 @@
 
       <label id="notEtiket">Not (isteğe bağlı)</label>
       <input type="text" id="not" oninput="taslakYaz()">
+      <label id="udisiKutu" class="udisiKutu gizli"><input type="checkbox" id="udisi" onchange="udisiDegis()"> <span><b>Üretime işlenmesin</b><small>Sayım farkı / stok düzeltme: ürün depoya eklenir ama montaj girişi ve günlük giriş rakamına sayılmaz, teslim beklemez. Açıklama zorunlu.</small></span></label>
     </div>
 
     <div class="kart">
@@ -1417,7 +1418,7 @@
     girisGoster(msj || '');
   }
   // Yetki kodları sunucudakiyle aynı (Kod.gs → YETKILER)
-  var YETKI_KISA = { kod_duzelt: 'Kod düzeltme', sat_proforma: 'Proforma', sat_yonetim: 'Satış yönetimi', okut_giris: 'Giriş', teslim_al: 'Teslim alma', bilgi_eticaret: 'E-tic. gelen bildirimi', bilgi_bayi: 'Bayi gelen bildirimi', bilgi_ihracat: 'İhracat gelen bildirimi', bilgi_showroom: 'Showroom gelen bildirimi', okut_transfer: 'Transfer', okut_cikis: 'Çıkış', okut_sayim: 'Sayım', rapor: 'Raporlar', duzelt: 'Düzeltme', sil: 'Hareket silme',
+  var YETKI_KISA = { uretim_disi_giris: 'Üretim dışı giriş', kod_duzelt: 'Kod düzeltme', sat_proforma: 'Proforma', sat_yonetim: 'Satış yönetimi', okut_giris: 'Giriş', teslim_al: 'Teslim alma', bilgi_eticaret: 'E-tic. gelen bildirimi', bilgi_bayi: 'Bayi gelen bildirimi', bilgi_ihracat: 'İhracat gelen bildirimi', bilgi_showroom: 'Showroom gelen bildirimi', okut_transfer: 'Transfer', okut_cikis: 'Çıkış', okut_sayim: 'Sayım', rapor: 'Raporlar', duzelt: 'Düzeltme', sil: 'Hareket silme',
     palet: 'Palet', siparis_gor: 'Sipariş görme', siparis_duzenle: 'Sipariş düzenleme', sv_kabul: 'Servis kabul', sv_depo: 'Servis depo', sv_servis: 'Servis teknik', sv_satis: 'Servis satış', sv_sil: 'Servis silme', admin: 'Yönetici' };
   var MOD_YETKI = { 'GİRİŞ': 'okut_giris', 'TRANSFER': 'okut_transfer', 'ÇIKIŞ': 'okut_cikis', 'SAYIM': 'okut_sayim', 'PALET': 'palet' };
   function yetkiVar(k) { var b = durum.ben || {}; return !!b.admin || (b.yetkiler || []).indexOf(k) >= 0; }
@@ -1539,6 +1540,7 @@
       b.disabled = kilitli && b.getAttribute('data-m') !== m;
     });
     el('kaynakKutu').classList.toggle('gizli', m === 'GİRİŞ');
+    setTimeout(udisiGoster, 0);
     el('hedefKutu').classList.toggle('gizli', m === 'ÇIKIŞ' || m === 'SAYIM');
     el('kaynakEtiket').textContent = m === 'SAYIM' ? 'Sayılan yer' : 'Nereden';
     el('okIsaret').classList.toggle('gizli', m !== 'TRANSFER');
@@ -1813,6 +1815,7 @@
     if ((ayrilanaGiris() || ayrilandanCikis()) && !(durum.musteri || '').trim()) { mesaj('Müşteri seçilmeli / yazılmalı.', 'hata'); return; }
     // Sayım stoğu değiştirmez (yalnız karşılaştırma); çift onay gerekmez
     sayimOnay = 0;
+    if (udisiAktif()) { udisiKaydet(); return; }
     var b = el('kaydetBtn'); b.disabled = true; b.textContent = 'Kaydediliyor…';
     api('POST', {
       pin: durum.pin, tur: durum.mod, kaynak: durum.kaynak, hedef: durum.hedef,
@@ -2648,7 +2651,7 @@
   var P_GRUP = [
     ['Okutma', ['okut_giris', 'okut_transfer', 'okut_cikis', 'okut_sayim']],
     ['Bildirim', ['teslim_al', 'oz_teslim', 'bilgi_eticaret', 'bilgi_bayi', 'bilgi_ihracat', 'bilgi_showroom']],
-    ['Raporlar ve hareketler', ['rapor', 'duzelt', 'kod_duzelt', 'sil']],
+    ['Raporlar ve hareketler', ['rapor', 'duzelt', 'kod_duzelt', 'uretim_disi_giris', 'sil']],
     ['Servis', ['sv_kabul', 'sv_depo', 'sv_servis', 'sv_satis', 'sv_sil']],
     ['Sipariş', ['siparis_gor', 'siparis_duzenle']],
     ['Palet', ['palet']],
@@ -4750,11 +4753,12 @@
     var l = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.adet - a.adet || a.kod.localeCompare(b.kod, 'tr'); });
     el('okBaslik').textContent = adlar[tur] + ' · ' + sayiYaz(top) + ' ADET';
     el('okAlt').textContent = bugun.split('-').reverse().join('.') + ' · ' + l.length + ' ürün';
-    el('okIc').innerHTML = l.length ? '<div class="fmSatir" style="color:#6b7488;font-size:12px"><span>Ürün · ' + (tur === 'GİRİŞ' ? 'Girdiği depo' : tur === 'ÇIKIŞ' ? 'Çıktığı depo' : 'Sayılan yer') + ' · Fiş</span><span>Adet</span></div>' +
+    el('okIc').innerHTML = (tur === 'SAYIM' ? '<div class="fmNot" style="background:#f4effa;color:#4a2a6b">Sayım yalnızca <b>sayılan rakamı</b> kaydeder: ürünü SAYIM DEPO\'ya taşımaz, stoğu değiştirmez. Ürünler aşağıda yazan depoda durur. Ana sayfadaki "SAYIM DEPO (dağıtılmamış)" eski kayıtlardan kalan dağıtılmamış maldır.</div>' : '') +
+      (l.length ? '<div class="fmSatir" style="color:#6b7488;font-size:12px"><span>Ürün · ' + (tur === 'GİRİŞ' ? 'Girdiği depo' : tur === 'ÇIKIŞ' ? 'Çıktığı depo' : 'Sayılan yer') + ' · Fiş</span><span>Adet</span></div>' +
       l.map(function (a) {
         return '<div class="fmSatir"><span><b>' + esc(a.kod) + '</b><small>' + esc(a.ad) + '</small><small>' + esc(Object.keys(a.ek).filter(Boolean).join(', ')) + ' · ' +
           a.fis.map(function (f) { return tur === 'SAYIM' ? esc(f) : '<span class="okFis" onclick="okKapat();fisAc(\'' + esc(f) + '\')">' + esc(f) + '</span>'; }).join('') + '</small></span><b class="adet">' + sayiYaz(a.adet) + '</b></div>';
-      }).join('') : '<div class="bos">Bugün kayıt yok.</div>';
+      }).join('') : '<div class="bos">Bugün kayıt yok.</div>');
     el('okModal').classList.remove('gizli'); document.body.style.overflow = 'hidden';
   }
   (function () {
@@ -8092,6 +8096,30 @@
   }
   var panelCizBos = panelCiz;
   panelCiz = function () { panelCizBos.apply(this, arguments); try { bosCiz(); } catch (e) { console.log(e); } };
+  // ---- Üretime işlenmeyen giriş (DEVİR fişi): sayım farkı / stok düzeltme ----
+  function udisiUygun() { return durum.mod === 'GİRİŞ' && yetkiVar('uretim_disi_giris') && !iadeGirisi() && !ayrilanaGiris(); }
+  function udisiAktif() { return udisiUygun() && el('udisi') && el('udisi').checked; }
+  function udisiGoster() {
+    var k = el('udisiKutu'); if (!k) return;
+    var u = udisiUygun(); k.classList.toggle('gizli', !u); if (!u) el('udisi').checked = false;
+    k.classList.toggle('acik', !!el('udisi').checked);
+    var e = el('notEtiket'); if (e && durum.mod === 'GİRİŞ' && !iadeGirisi()) e.textContent = el('udisi').checked ? 'Açıklama (zorunlu) — örn. Sayım farkı' : 'Not (isteğe bağlı)';
+  }
+  function udisiDegis() { udisiGoster(); if (el('udisi').checked) el('not').focus(); }
+  function udisiKaydet() {
+    if (!durum.liste.length) { mesaj('Liste boş.', 'hata'); return; }
+    if (!durum.not.trim()) { mesaj('Üretim dışı girişte açıklama zorunlu (örn. "Sayım farkı").', 'hata'); el('not').focus(); return; }
+    var adet = durum.liste.reduce(function (t, s) { return t + (Number(s.adet) || 0); }, 0);
+    if (!confirm(durum.hedef + ' deposuna ' + adet + ' adet ÜRETİME SAYILMADAN eklenecek.\n\nMontaj girişi olarak görünmez, teslim beklemez. Devam edilsin mi?')) return;
+    var b = el('kaydetBtn'); b.disabled = true; b.textContent = 'Kaydediliyor…';
+    api('POST', { pin: durum.pin, islem: 'uretimDisiGiris', hedef: durum.hedef, not: durum.not.trim(),
+      satirlar: durum.liste.map(function (s) { return { kod: s.kod, barkod: s.barkod, adet: s.adet }; }) })
+      .then(function (j) {
+        var r = j.sonuc; stok = r.stok || stok; durum.liste = []; durum.not = ''; el('udisi').checked = false;
+        ekraniKur();
+        mesaj('Kaydedildi ✓ Fiş No: ' + r.fisNo + ' — ' + r.satirSayisi + ' çeşit, ' + r.toplamAdet + ' adet ' + r.hedef + ' deposuna eklendi (üretime sayılmadı).', 'ok');
+      }).catch(function (e) { listeyiCiz(); mesaj('KAYDEDİLEMEDİ: ' + e.message + ' — Liste silinmedi, tekrar deneyin.', 'hata'); });
+  }
 </script>
 <script>
   /* ===== Yazım: Netsis gibi Her Kelime Büyük (yalnız düğme / başlık / etiket / menü / sütun adları) ===== */
@@ -8738,9 +8766,12 @@
   .svKanalEt { font-size: 12px; font-weight: 700; color: #6b7488; margin-right: 2px; }
   .satOneri .soBaslik { position: sticky; top: 0; background: #f6f8fc; padding: 6px 10px; font-size: 11px; font-weight: 700; color: #5b6478; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1px solid #e3e8f2; z-index: 1; }
   .satOneri .soDaha { padding: 8px 10px; font-size: 12px; color: #6b7488; text-align: center; }
+  .udisiKutu { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border: 1px dashed #c9b27a; border-radius: 10px; background: #fffaf0; cursor: pointer; font-size: 13px; text-transform: none; letter-spacing: 0; color: #5a4300; }
+  .udisiKutu, .udisiKutu * { text-transform: none !important; } .udisiKutu input { width: 18px; height: 18px; margin-top: 1px; flex: none; } .udisiKutu small { display: block; color: #7a6a40; font-size: 11.5px; margin-top: 2px; font-weight: 400; }
+  .udisiKutu.acik { border-style: solid; border-color: #d39e00; background: #fff3d6; }
 </style>
 <script>
-  var UYG_SURUM = '20261230165107';
+  var UYG_SURUM = '20261230170311';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
