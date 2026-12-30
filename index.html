@@ -2402,7 +2402,7 @@
     var urunKodlar = bulHepsi(ara).map(function (u) { return u.kod; });
     var l = svKayitlar.filter(function (k) {
       if (svKanalF && (k.kanal || 'BELİRTİLMEMİŞ') !== svKanalF) return false;
-      if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF === 'BITEN') { if (k.durum !== 'KAPANDI') return false; } else if (svTurF === 'DAGIT') { if (k.durum !== 'DAĞITIM BEKLİYOR') return false; } else if (svTurF === 'ONAY') { if (k.durum !== 'MÜŞTERİ ONAYI BEKLİYOR') return false; } else if (svTurF && (k.tur !== svTurF || !svIslemde(k))) return false;
+      if (svTurF === 'AKTAR') { if (SV_AKTAR_DURUM.indexOf(k.durum) < 0) return false; } else if (svTurF === 'BITEN') { if (k.durum !== 'KAPANDI') return false; } else if (svTurF === 'DAGIT') { if (k.durum !== 'DAĞITIM BEKLİYOR') return false; } else if (svTurF === 'ONAY') { if (k.durum !== 'MÜŞTERİ ONAYI BEKLİYOR') return false; } else if (svTurF === 'ONAYLI') { if (!svOnayli(k)) return false; } else if (svTurF && (k.tur !== svTurF || !svIslemde(k))) return false;
       if (!ara) return true;
       if (urunKodlar.length && k.urunler.some(function (u) { return urunKodlar.indexOf(u.kod) >= 0; })) return true;
       return icerir(ara, [k.formNo, k.eskiNo || '', k.gonderen, k.durum, k.tur, k.iletisim].concat(k.urunler.map(function (u) { return u.kod + ' ' + u.ad + ' ' + u.seri + ' ' + u.sorun; })));
@@ -5191,6 +5191,8 @@
     if (var_) setTimeout(function () { el('svFirma').focus(); }, 30);
   }
   var svTurF = '', svKanalF = '';
+  // Müşterinin ücretli onarımı onayladığı, henüz kapanmamış arızalar
+  function svOnayli(k) { return k.tur === 'ARIZA' && k.onay === 'EVET' && k.durum !== 'KAPANDI'; }
   // Kanal (depo) filtresi: E-TİCARET / BAYİ / İHRACAT … — sayılar seçili sekmeye göre
   function svKanalCiz() {
     var kut = el('svKanalFiltre'); if (!kut) return;
@@ -5198,10 +5200,11 @@
     var say = {}, top = 0;
     svKayitlar.forEach(function (k) {
       if (k.durum === 'KAPANDI' && svTurF !== 'BITEN' && !el('svKapali').checked) return;
-      if (svTurF && svTurF !== 'BITEN' && svTurF !== 'AKTAR' && svTurF !== 'DAGIT' && svTurF !== 'ONAY' && !(k.tur === svTurF && svIslemde(k))) return;
+      if (svTurF && svTurF !== 'BITEN' && svTurF !== 'AKTAR' && svTurF !== 'DAGIT' && svTurF !== 'ONAY' && svTurF !== 'ONAYLI' && !(k.tur === svTurF && svIslemde(k))) return;
       if (svTurF === 'BITEN' && k.durum !== 'KAPANDI') return;
       if (svTurF === 'DAGIT' && k.durum !== 'DAĞITIM BEKLİYOR') return;
       if (svTurF === 'ONAY' && k.durum !== 'MÜŞTERİ ONAYI BEKLİYOR') return;
+      if (svTurF === 'ONAYLI' && !svOnayli(k)) return;
       if (svTurF === 'AKTAR' && SV_AKTAR_DURUM.indexOf(k.durum) < 0) return;
       var c = k.kanal || 'BELİRTİLMEMİŞ'; say[c] = (say[c] || 0) + 1; top++;
     });
@@ -5212,9 +5215,9 @@
     kut.innerHTML = ks.length > 1 || svKanalF ? '<span class="svKanalEt">Kanal:</span><button class="svCip' + (!svKanalF ? ' secili' : '') + '" onclick="svKanalF=\'\';svListeCiz()">Tümü <i>' + top + '</i></button>' +
       ks.map(function (c) { return '<button class="svCip' + (svKanalF === c ? ' secili' : '') + '" onclick="svKanalF=\'' + esc(c) + '\';svListeCiz()">' + esc(c) + ' <i>' + (say[c] || 0) + '</i></button>'; }).join('') : '';
   }
-  var SV_TUR_CIP = [['', 'Tümü'], ['AKTAR', '📦 Aktarım bekleyen'], ['DAGIT', '📍 Dağıtılmamış'], ['ONAY', '⏳ Müşteri onayı bekliyor'], ['ARIZA', 'Arıza'], ['İADE', 'İade'], ['DEĞİŞİM', 'Değişim'], ['TÜR SEÇİLECEK', 'Tür seçilecek'], ['BITEN', '✓ İşlemi bitenler']];
+  var SV_TUR_CIP = [['', 'Tümü'], ['AKTAR', '📦 Aktarım bekleyen'], ['DAGIT', '📍 Dağıtılmamış'], ['ONAY', '⏳ Müşteri onayı bekliyor'], ['ONAYLI', '✅ Onaylanan arızalar'], ['ARIZA', 'Arıza'], ['İADE', 'İade'], ['DEĞİŞİM', 'Değişim'], ['TÜR SEÇİLECEK', 'Tür seçilecek'], ['BITEN', '✓ İşlemi bitenler']];
   function svTurCiz() {
-    var say = { '': 0, BITEN: 0 }; svKayitlar.forEach(function (k) { if (k.durum === 'KAPANDI') say.BITEN++; if (k.durum === 'KAPANDI' && !el('svKapali').checked) return; say[''] ++; if (svIslemde(k)) say[k.tur] = (say[k.tur] || 0) + 1; if (SV_AKTAR_DURUM.indexOf(k.durum) >= 0) say.AKTAR = (say.AKTAR || 0) + 1; if (k.durum === 'DAĞITIM BEKLİYOR') say.DAGIT = (say.DAGIT || 0) + 1; if (k.durum === 'MÜŞTERİ ONAYI BEKLİYOR') say.ONAY = (say.ONAY || 0) + 1; });
+    var say = { '': 0, BITEN: 0 }; svKayitlar.forEach(function (k) { if (k.durum === 'KAPANDI') say.BITEN++; if (k.durum === 'KAPANDI' && !el('svKapali').checked) return; say[''] ++; if (svIslemde(k)) say[k.tur] = (say[k.tur] || 0) + 1; if (SV_AKTAR_DURUM.indexOf(k.durum) >= 0) say.AKTAR = (say.AKTAR || 0) + 1; if (k.durum === 'DAĞITIM BEKLİYOR') say.DAGIT = (say.DAGIT || 0) + 1; if (k.durum === 'MÜŞTERİ ONAYI BEKLİYOR') say.ONAY = (say.ONAY || 0) + 1; if (svOnayli(k)) say.ONAYLI = (say.ONAYLI || 0) + 1; });
     el('svTurFiltre').innerHTML = SV_TUR_CIP.filter(function (c) { return !c[0] || c[0] === 'BITEN' || say[c[0]] || svTurF === c[0]; }).map(function (c) {
       var bit = c[0] === 'BITEN';
       return '<button class="svCip' + (bit ? ' svCipBiten' : '') + (svTurF === c[0] ? ' secili' : '') + '" onclick="' + (bit ? 'svBitenSec()' : 'svTurF=\'' + c[0] + '\';svListeCiz()') + '">' + c[1] + (bit && !el('svKapali').checked ? '' : ' <i>' + (say[c[0]] || 0) + '</i>') + '</button>';
@@ -8719,7 +8722,7 @@
   .svKanalEt { font-size: 12px; font-weight: 700; color: #6b7488; margin-right: 2px; }
 </style>
 <script>
-  var UYG_SURUM = '20261228152233';
+  var UYG_SURUM = '20261230122151';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
