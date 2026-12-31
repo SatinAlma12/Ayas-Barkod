@@ -977,7 +977,7 @@
       <input type="text" id="ozAra" placeholder="Ara: talep no, müşteri, stok kodu, renk…" autocomplete="off" oninput="ozCiz()" style="margin:6px 0">
       <div id="ozListe"><div class="bos">Yükleniyor…</div></div>
     </div>
-    <div class="spUst"><strong id="spBaslikT">Sipariş dökümü</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki" onclick="spFormAc()">+ Yeni sipariş</button><button class="btn ikincil" onclick="spExcel()">Excel</button><button class="btn ikincil" onclick="spYukle()" aria-label="Yenile">↻</button></div></div>
+    <div class="spUst"><strong id="spBaslikT">Sipariş dökümü</strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn spDuzenYetki" onclick="spFormAc()">+ Yeni sipariş</button><button class="btn ikincil spFormBtn" onclick="sfFormAc('')" title="Ekrandaki siparişlerin firma firma A4 sipariş formu (notlarla) — yazdır veya Excel">📄 Sipariş formu</button><button class="btn ikincil" onclick="spExcel()">Excel</button><button class="btn ikincil" onclick="spYukle()" aria-label="Yenile">↻</button></div></div>
     <div id="spForm" class="spForm gizli">
       <input type="hidden" id="spNo">
       <label>Ürün (stok kodu)</label><div class="spAc"><input type="text" id="spUrun" autocomplete="off" placeholder="Kodu veya adını yazın (örn. AGF 140)"><div id="spUrunOneri" class="spOneri gizli"></div></div>
@@ -4218,6 +4218,7 @@
     var ih = m === 'ihracat';
     el('ihBolge').classList.toggle('gizli', !ih); el('ihMusteriKutu').classList.toggle('gizli', !ih); el('spUlkeSatir').classList.toggle('gizli', !ih);
     el('spBaslikT').textContent = ih ? 'İhracat Siparişleri' : 'Sipariş dökümü';
+    document.querySelectorAll('.spFormBtn').forEach(function (b) { b.classList.toggle('gizli', ih); });
     if (ih) { el('ihCipler').innerHTML = ''; el('ihKartlar').innerHTML = ''; el('ihDepo').textContent = ''; }
   }
   var spYukleIh = spYukle;
@@ -7784,28 +7785,32 @@
   /* ===== İhracat: ülkeye göre sipariş formu (A4 yazdır + Excel) — firma başına bir sayfa ===== */
   function sfTarih(t) { var m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '.' + m[2] + '.' + m[1] : String(t || ''); }
   function sfFirmalar(ulke) {   // { firma: { kalemler, nolar, tarih, giren, bakiye, notlar } }
-    var o = {};
-    ((spVeri || {}).acikTum || []).forEach(function (x) {
-      if (x.ulke !== ulke) return;
+    var o = {}, yi = sfYurtici(ulke);
+    var kaynak = yi ? spGruplar().reduce(function (a, g) { return a.concat(g.satirlar.filter(function (x) { return spUyar(g, x) && (!x.durum || x.durum === 'AÇIK'); })); }, []) : ((spVeri || {}).acikTum || []);
+    kaynak.forEach(function (x) {
+      if (!yi && x.ulke !== ulke) return;
       var kalan = Math.max(0, (x.adet || 0) - (x.sevk || 0)); if (!kalan) return;
       var f = o[x.musteri] || (o[x.musteri] = { firma: x.musteri, ulke: ulke, kalemler: [], nolar: {}, tarih: '', giren: {}, bakiye: false, notlar: {} });
       var k = f.kalemler.filter(function (y) { return y.kod === x.kod; })[0];
-      if (k) k.adet += kalan; else f.kalemler.push({ kod: x.kod, ad: x.ad || '', adet: kalan });
+      var n0 = String(x.not || '').replace(/\s*\[[^\]]*\]/g, '').trim();
+      if (k) { k.adet += kalan; if (n0 && k.notlar.indexOf(n0) < 0) k.notlar.push(n0); } else f.kalemler.push({ kod: x.kod, ad: x.ad || '', adet: kalan, notlar: n0 ? [n0] : [] });
       if (x.no) f.nolar[x.no] = 1;
       if (x.tarih && (!f.tarih || x.tarih < f.tarih)) f.tarih = x.tarih;
       if (x.giren) f.giren[x.giren] = 1;
       if (x.sevk > 0) f.bakiye = true;
-      var n = String(x.not || '').replace(/\s*\[[^\]]*\]/g, '').trim(); if (n) f.notlar[n] = 1;
+      if (n0) f.notlar[x.kod + ': ' + n0] = 1;
     });
     return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'tr'); }).map(function (k) { var f = o[k]; f.nolar = Object.keys(f.nolar).sort(); f.giren = Object.keys(f.giren); f.notlar = Object.keys(f.notlar); return f; });
   }
+  function sfYurtici(ulke) { return ulke === '' || ulke == null; }
   function sfFormAc(ulke, firma) {
+    ulke = ulke || '';
     var l = sfFirmalar(ulke);
-    if (!l.length) { alert(ulke + ' için bekleyen sipariş yok.'); return; }
+    if (!l.length) { alert((sfYurtici(ulke) ? 'Ekrandaki filtreye uyan' : ulke + ' için') + ' bekleyen sipariş yok.'); return; }
     var m = el('sfModal');
     if (!m) { m = document.createElement('div'); m.id = 'sfModal'; m.onclick = function (e) { if (e.target === m) m.remove(); }; document.body.appendChild(m); }
-    m.innerHTML = '<div class="sfKutu"><button class="atKapat" onclick="el(\'sfModal\').remove()" aria-label="Kapat">✕</button><h3>' + esc(ulke) + ' · sipariş formu</h3>' +
-      '<p class="atAcik">Her firma ayrı sayfa. Adetler siparişte henüz sevk edilmemiş (bekleyen) miktarlardır.</p>' +
+    m.innerHTML = '<div class="sfKutu"><button class="atKapat" onclick="el(\'sfModal\').remove()" aria-label="Kapat">✕</button><h3>' + (sfYurtici(ulke) ? 'Yurt içi' : esc(ulke)) + ' · sipariş formu</h3>' +
+      '<p class="atAcik">Her firma ayrı sayfa. Adetler siparişte henüz sevk edilmemiş (bekleyen) miktarlardır. Sipariş notları ürün satırında ve "Ekstra notlar" bölümünde yazar.' + (sfYurtici(ulke) ? ' Liste, Siparişler ekranındaki filtreye göre (müşteri, ürün…) hazırlanır.' : '') + '</p>' +
       l.map(function (f, i) {
         return '<label class="sfSec"><input type="checkbox"' + (!firma || f.firma === firma ? ' checked' : '') + ' data-i="' + i + '"> <b>' + esc(f.firma) + '</b><small>' + f.kalemler.length + ' ürün · ' + spSayi(f.kalemler.reduce(function (a, k) { return a + k.adet; }, 0)) + ' adet · ' + esc(f.nolar.join(', ')) + (f.bakiye ? ' · bakiye' : '') + '</small></label>';
       }).join('') +
@@ -7822,7 +7827,7 @@
     for (var i = 0; i < SATIR; i++) {
       var k = f.kalemler[i];
       if (k) top += k.adet;
-      sat += '<tr><td class="kod"></td><td class="urun">' + (k ? '<b>' + esc(k.kod) + '</b>' + (k.ad && k.ad !== k.kod ? ' <small>' + esc(k.ad) + '</small>' : '') : '') + '</td><td class="o">' + (k ? k.adet : '') + '</td><td></td><td></td></tr>';
+      sat += '<tr><td class="kod"></td><td class="urun">' + (k ? '<b>' + esc(k.kod) + '</b>' + (k.ad && k.ad !== k.kod ? ' <small>' + esc(k.ad) + '</small>' : '') + (k.notlar && k.notlar.length ? '<div class="sfSatNot">✎ ' + esc(k.notlar.join(' · ')) + '</div>' : '') : '') + '</td><td class="o">' + (k ? k.adet : '') + '</td><td></td><td></td></tr>';
     }
     var kutu = function (v) { return '<span class="sfKt">' + (v ? '✕' : '') + '</span>'; };
     return '<div class="sfSayfa">' +
@@ -7831,13 +7836,13 @@
       '<table class="sfT"><tr><th style="width:24%">BAKİYE ' + kutu(f.bakiye) + '</th><th style="width:36%">ASIL SİPARİŞİN SİPARİŞ FORMU NO</th><td>' + (f.bakiye ? esc(f.nolar.join(', ')) : '') + '</td></tr></table>' +
       '<div class="sfBolum">SİPARİŞİ VEREN FİRMA BİLGİLERİ</div>' +
       '<table class="sfT"><tr><th style="width:12%">FİRMA</th><td style="width:40%"><b>' + esc(f.firma) + '</b></td><th style="width:20%">SİPARİŞ NO</th><td class="o"><b>' + esc(f.nolar.join(', ')) + '</b></td></tr>' +
-      '<tr><th rowspan="2">ADRES</th><td rowspan="2">' + esc(f.ulke) + '</td><th>SİPARİŞ TARİHİ</th><td class="o">' + esc(sfTarih(f.tarih)) + '</td></tr>' +
+      '<tr><th rowspan="2">ADRES</th><td rowspan="2">' + esc(f.ulke || '') + '</td><th>SİPARİŞ TARİHİ</th><td class="o">' + esc(sfTarih(f.tarih)) + '</td></tr>' +
       '<tr><th>V.D VE V.NO.</th><td></td></tr></table>' +
       '<div class="sfBolum">SİPARİŞ İÇERİĞİ</div>' +
       '<table class="sfT sfIc"><tr><th style="width:16%">KOD</th><th>ÜRÜN</th><th style="width:9%">ADET</th><th style="width:12%">FİYAT</th><th style="width:12%">KOLİ PLAN.</th></tr>' + sat +
       '<tr class="top"><th colspan="2" style="text-align:right">TOPLAM</th><td class="o"><b>' + top + '</b></td><td></td><td></td></tr></table>' +
       '<div class="sfBolum">SİPARİŞLE İLGİLİ EKSTRA NOTLAR</div>' +
-      '<table class="sfT"><tr><td class="not">' + esc(f.notlar.join(' · ')) + '</td></tr><tr><td class="not"></td></tr></table>' +
+      '<table class="sfT">' + (f.notlar.length ? f.notlar.map(function (n) { return '<tr><td class="not">' + esc(n) + '</td></tr>'; }).join('') : '<tr><td class="not"></td></tr>') + '<tr><td class="not"></td></tr></table>' +
       '<table class="sfT" style="margin-top:3mm"><tr><th style="width:50%">SİPARİŞİN SEVKE HAZIRLANDIĞI TARİH</th><td></td></tr>' +
       '<tr><th>SİPARİŞİ SEVKE HAZIRLAYAN DEPOCU<br>AD-SOYAD-İMZA</th><td style="height:14mm"></td></tr></table></div>';
   }
@@ -7868,21 +7873,23 @@
         kutu(4, 5, 4, 8, 'ASIL SİPARİŞİN SİPARİŞ FORMU NO', B(false, 11, 'center')); kutu(4, 9, 4, 10, f.bakiye ? f.nolar.join(', ') : '', B(true, 11, 'center'));
         kutu(6, 1, 6, 10, 'SİPARİŞİ VEREN FİRMA BİLGİLERİ', BAS(12));
         kutu(7, 1, 7, 1, 'FİRMA', B()); kutu(7, 2, 7, 5, f.firma, B(true)); kutu(7, 6, 7, 7, 'SİPARİŞ NO', B()); kutu(7, 8, 7, 10, f.nolar.join(', '), B(true, 11, 'center'));
-        kutu(8, 1, 9, 1, 'ADRES', B()); kutu(8, 2, 8, 5, f.ulke, B()); kutu(9, 2, 9, 5, '', B()); kutu(8, 6, 8, 7, 'SİPARİŞ TARİHİ', B()); kutu(8, 8, 8, 10, sfTarih(f.tarih), B(true, 11, 'center'));
+        kutu(8, 1, 9, 1, 'ADRES', B()); kutu(8, 2, 8, 5, f.ulke || '', B()); kutu(9, 2, 9, 5, '', B()); kutu(8, 6, 8, 7, 'SİPARİŞ TARİHİ', B()); kutu(8, 8, 8, 10, sfTarih(f.tarih), B(true, 11, 'center'));
         kutu(9, 6, 9, 7, 'V.D VE V.NO.', B()); kutu(9, 8, 9, 10, '', B());
         kutu(11, 1, 11, 10, 'SİPARİŞ İÇERİĞİ', BAS(12));
         kutu(12, 1, 12, 2, 'KOD', B(true, 10.5, 'center')); kutu(12, 3, 12, 7, 'ÜRÜN', B(true, 10.5, 'center')); kutu(12, 8, 12, 8, 'ADET', B(true, 10.5, 'center')); kutu(12, 9, 12, 9, 'FİYAT', B(true, 10.5, 'center')); kutu(12, 10, 12, 10, 'KOLİ PLAN.', B(true, 10.5, 'center'));
         var n = Math.max(22, f.kalemler.length), t = 0;
         for (var i = 0; i < n; i++) {
           var k = f.kalemler[i], r = 13 + i; if (k) t += k.adet;
-          kutu(r, 1, r, 2, '', B()); kutu(r, 3, r, 7, k ? k.kod : '', B(true)); kutu(r, 8, r, 8, k ? k.adet : '', B(true, 11, 'center')); kutu(r, 9, r, 9, '', B()); kutu(r, 10, r, 10, '', B());
+          kutu(r, 1, r, 2, '', B()); kutu(r, 3, r, 7, k ? k.kod + (k.notlar && k.notlar.length ? '  ✎ ' + k.notlar.join(' · ') : '') : '', B(true)); kutu(r, 8, r, 8, k ? k.adet : '', B(true, 11, 'center')); kutu(r, 9, r, 9, '', B()); kutu(r, 10, r, 10, '', B());
         }
         R = 13 + n;
         kutu(R, 1, R, 7, 'TOPLAM', B(true, 11, 'right')); kutu(R, 8, R, 8, t, B(true, 11, 'center')); kutu(R, 9, R, 10, '', B());
         R += 2;
         kutu(R, 1, R, 10, 'SİPARİŞLE İLGİLİ EKSTRA NOTLAR', BAS(12));
-        kutu(R + 1, 1, R + 1, 10, f.notlar.join(' · '), B()); kutu(R + 2, 1, R + 2, 10, '', B()); kutu(R + 3, 1, R + 3, 10, '', B());
-        R += 4;
+        var nl = f.notlar.length ? f.notlar : [''];
+        nl.forEach(function (x, j) { kutu(R + 1 + j, 1, R + 1 + j, 10, x, B()); });
+        kutu(R + 1 + nl.length, 1, R + 1 + nl.length, 10, '', B());
+        R += nl.length + 3;
         kutu(R, 1, R, 5, 'SİPARİŞİN SEVKE HAZIRLANDIĞI TARİH', B(false, 10.5)); kutu(R, 6, R, 10, '', B());
         kutu(R + 1, 1, R + 2, 5, 'SİPARİŞİ SEVKE HAZIRLAYAN DEPOCU — AD-SOYAD-İMZA', B(false, 10.5)); kutu(R + 1, 6, R + 2, 10, '', B());
         ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R + 2, c: 11 } });
@@ -7892,7 +7899,7 @@
         var ad = f.firma.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28), j = 2; while (kul[ad]) ad = ad.slice(0, 26) + ' ' + (j++); kul[ad] = 1;
         XLSX.utils.book_append_sheet(wb, ws, ad);
       });
-      XLSX.writeFile(wb, 'Siparis_Formu_' + ulke.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü-]/g, '') + '_' + ymd(new Date()) + '.xlsx');
+      XLSX.writeFile(wb, 'Siparis_Formu_' + (sfYurtici(ulke) ? 'Yurtici' : ulke).replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü-]/g, '') + '_' + ymd(new Date()) + '.xlsx');
     }).catch(function (e) { alert('Excel oluşturulamadı: ' + e.message); });
   }
 </script>
@@ -8739,9 +8746,10 @@
   .svKanalEt { font-size: 12px; font-weight: 700; color: #6b7488; margin-right: 2px; }
   .satOneri .soBaslik { position: sticky; top: 0; background: #f6f8fc; padding: 6px 10px; font-size: 11px; font-weight: 700; color: #5b6478; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1px solid #e3e8f2; z-index: 1; }
   .satOneri .soDaha { padding: 8px 10px; font-size: 12px; color: #6b7488; text-align: center; }
+  .sfSatNot { font-size: 9pt; font-weight: 700; margin-top: 0.5mm; }
 </style>
 <script>
-  var UYG_SURUM = '20261231091920';
+  var UYG_SURUM = '20261231112457';
   var surumYeni = '', surumSon = 0;
   function surumMesgul() {   // kullanıcı bir şey yazıyor / okutuyor mu?
     var acikForm = (el('spForm') && !el('spForm').classList.contains('gizli')) || (el('stForm') && !el('stForm').classList.contains('gizli'));
